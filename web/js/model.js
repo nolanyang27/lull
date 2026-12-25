@@ -3,7 +3,19 @@ import { N, M, DX, WIDTH, SHORE, clamp } from "./beach.js";
 
 export const DT = 0.125;
 export const STATE = ["eta", "fluxx", "fluxy", "foam", "meanu", "meanv", "breaking"];
-const FIELDS = ["depth", "eta", "fluxx", "fluxy", "velx", "vely", "foam", "breaking", "meanu", "meanv", "meaneta"];
+const FIELDS = [
+  "depth",
+  "eta",
+  "fluxx",
+  "fluxy",
+  "velx",
+  "vely",
+  "foam",
+  "breaking",
+  "meanu",
+  "meanv",
+  "meaneta",
+];
 
 export class Surf {
   static async load(bytes) {
@@ -13,10 +25,13 @@ export class Surf {
   constructor(x) {
     this.x = x;
     x.init(N, M, DX, DT, 0.003, 90);
-    this.S = x.stride(); this.O = x.origin();
+    this.S = x.stride();
+    this.O = x.origin();
     const heap = new Float32Array(x.memory.buffer);
     for (const f of FIELDS) this[f] = heap.subarray(x[f]() >> 2);
-    this.sea = ["waves", "wavekx", "waveky", "wavew", "wavephase"].map((f) => heap.subarray(x[f]() >> 2, (x[f]() >> 2) + 64));
+    this.sea = ["waves", "wavekx", "waveky", "wavew", "wavephase"].map((f) =>
+      heap.subarray(x[f]() >> 2, (x[f]() >> 2) + 64),
+    );
     this.swimmers = [];
   }
   bed(d, fresh) {
@@ -30,17 +45,31 @@ export class Surf {
   }
   restore(bin, { time, scale }) {
     const a = new Int16Array(bin);
-    STATE.forEach((f, k) => { for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) this[f][this.O + i * this.S + j] = a[(k * N + i) * M + j] * scale[k]; });
+    STATE.forEach((f, k) => {
+      for (let i = 0; i < N; i++)
+        for (let j = 0; j < M; j++) this[f][this.O + i * this.S + j] = a[(k * N + i) * M + j] * scale[k];
+    });
     this.x.setclock(time);
   }
-  get time() { return this.x.clock(); }
+  get time() {
+    return this.x.clock();
+  }
   read(f, out) {
-    for (let i = 0; i < N; i++) out.set(this[f].subarray(this.O + i * this.S, this.O + i * this.S + M), i * M);
+    for (let i = 0; i < N; i++)
+      out.set(this[f].subarray(this.O + i * this.S, this.O + i * this.S + M), i * M);
     return out;
   }
   at(f, x, y) {
-    const a = clamp(x / DX, 0, N - 1.001), b = (((y / DX) % M) + M) % M, i = a | 0, j = b | 0, u = a - i, v = b - j, k = (j + 1) % M;
-    const p = this[f], r = this.O + i * this.S, s = r + this.S;
+    const a = clamp(x / DX, 0, N - 1.001),
+      b = (((y / DX) % M) + M) % M,
+      i = a | 0,
+      j = b | 0,
+      u = a - i,
+      v = b - j,
+      k = (j + 1) % M;
+    const p = this[f],
+      r = this.O + i * this.S,
+      s = r + this.S;
     return (p[r + j] * (1 - v) + p[r + k] * v) * (1 - u) + (p[s + j] * (1 - v) + p[s + k] * v) * u;
   }
   step(n) {
@@ -54,15 +83,21 @@ export class Surf {
 /** Moves one person for one time step. Below waist depth they can stand and walk in. */
 export function swim(surf, s) {
   const h = surf.at("eta", s.x, s.y) + surf.at("depth", s.x, s.y);
-  let u = surf.at("velx", s.x, s.y), v = surf.at("vely", s.x, s.y);
+  let u = surf.at("velx", s.x, s.y),
+    v = surf.at("vely", s.x, s.y);
   s.t += DT;
-  if (h < 0.9 && s.plan !== "drift" && s.t > 2) { u = u * 0.3 + 0.5; v *= 0.3; }
-  else if (s.plan === "in") u += s.speed;
+  if (h < 0.9 && s.plan !== "drift" && s.t > 2) {
+    u = u * 0.3 + 0.5;
+    v *= 0.3;
+  } else if (s.plan === "in") u += s.speed;
   else if (s.plan === "along") {
     // sideways until the outward current has faded or 50 m are behind them, then in at an angle
     const across = Math.abs(s.y - s.y0);
     if (!s.turned && across > 20 && (across > 50 || surf.at("meanu", s.x, s.y) > -0.1)) s.turned = true;
-    if (s.turned) { u += s.speed * 0.9; v += s.speed * s.side * (across < 80 ? 0.44 : 0); } else v += s.speed * s.side;
+    if (s.turned) {
+      u += s.speed * 0.9;
+      v += s.speed * s.side * (across < 80 ? 0.44 : 0);
+    } else v += s.speed * s.side;
   }
   s.x = clamp(s.x + u * DT, 5, SHORE + 20);
   s.y += v * DT;
@@ -70,4 +105,17 @@ export function swim(surf, s) {
   s.path += Math.hypot(u, v) * DT;
   if (h < 0.55 && s.t > 3 && s.plan !== "drift") s.done = "ashore";
 }
-export const person = (x, y, plan = "drift", side = 1, speed = 0.5) => ({ x, y, y0: y, x0: x, plan, side, speed, t: 0, far: SHORE - x, path: 0, turned: false, done: "" });
+export const person = (x, y, plan = "drift", side = 1, speed = 0.5) => ({
+  x,
+  y,
+  y0: y,
+  x0: x,
+  plan,
+  side,
+  speed,
+  t: 0,
+  far: SHORE - x,
+  path: 0,
+  turned: false,
+  done: "",
+});

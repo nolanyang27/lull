@@ -52,7 +52,10 @@ vec2 cell(vec2 p){ return vec2(p.x/uSpan.x + .5, clamp((p.y + uShore)/uSpan.y, .
 `;
 
 export const sea = {
-  vertex: common + fields + /* glsl */ `
+  vertex:
+    common +
+    fields +
+    /* glsl */ `
 varying vec3 vPos; varying float vFar;
 void main(){
   vec3 p = position; vec2 c = cell(p.xz);
@@ -63,7 +66,10 @@ void main(){
   p.y = y*1.25; vPos = p; vFar = 1.-inside;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
 }`,
-  fragment: common + fields + /* glsl */ `
+  fragment:
+    common +
+    fields +
+    /* glsl */ `
 varying vec3 vPos; varying float vFar;
 uniform float uRip, uGrid;
 float lace(vec2 p, float t){
@@ -137,13 +143,19 @@ void main(){
 };
 
 export const bed = {
-  vertex: common + fields + /* glsl */ `
+  vertex:
+    common +
+    fields +
+    /* glsl */ `
 varying vec3 vPos; varying vec3 vBed;
 void main(){ vec3 p = position; vec4 b = texture2D(uBed, cell(p.xz)); float d = b.r;
   float dune = p.z > 24. ? pow(min((p.z-24.)/60.,1.4),1.6)*5.*(0.75+.5*noise(p.xz*.035)) : 0.;
   p.y = -d*(d > 0. ? 1. + uLift : 1.) + dune*(1.-uGlass) + (d<0.? (noise(p.xz*.45)-.5)*.10 : 0.);
   vPos = p; vBed = b.rgb; gl_Position = projectionMatrix*viewMatrix*vec4(p,1.); }`,
-  fragment: common + fields + /* glsl */ `
+  fragment:
+    common +
+    fields +
+    /* glsl */ `
 varying vec3 vPos; varying vec3 vBed; uniform float uGuess; uniform sampler2D uNet;
 void main(){
   float dist = length(uEye-vPos); vec3 view = (uEye-vPos)/dist;
@@ -185,23 +197,35 @@ void main(){
 
 export const dome = {
   vertex: `varying vec3 vDir; void main(){ vDir = position; vec4 p = projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.); gl_Position = p.xyww; }`,
-  fragment: common + `varying vec3 vDir; void main(){ vec3 c = tone(sky(normalize(vDir))); gl_FragColor = vec4(c + (hash(gl_FragCoord.xy)-.5)/200., 1.); }`,
+  fragment:
+    common +
+    `varying vec3 vDir; void main(){ vec3 c = tone(sky(normalize(vDir))); gl_FragColor = vec4(c + (hash(gl_FragCoord.xy)-.5)/200., 1.); }`,
 };
 
 // The cut sides of the glass-mode block.
 export const skirt = {
-  vertex: common + fields + `attribute float aTop; varying float vD; varying vec3 vPos; varying float vTop;
+  vertex:
+    common +
+    fields +
+    `attribute float aTop; varying float vD; varying vec3 vPos; varying float vTop;
 void main(){ vec3 p = position; float d = texture2D(uBed, cell(p.xz*vec2(.9999,1.))).r; float y = -d*(d>0. ? 1.+uLift : 1.); vD = y; vTop = aTop;
   p.y = aTop > .5 ? y - .2 : -52.; vPos = p; gl_Position = projectionMatrix*viewMatrix*vec4(p,1.); }`,
-  fragment: common + `varying float vD; varying vec3 vPos; varying float vTop;
+  fragment:
+    common +
+    `varying float vD; varying vec3 vPos; varying float vTop;
 void main(){ float k = vD - vPos.y; float strata = .5+.5*sin(vPos.y*1.1 + noise(vPos.xz*.03)*5.); vec3 c = vec3(.11,.085,.06)*(.55+.45*strata)*exp(-k*.045);
   c += vec3(.95,.72,.45)*exp(-k*2.2)*.55; if (uGlass < .5) discard; gl_FragColor = vec4(c*smoothstep(-52.,-30.,vPos.y), 1.); }`,
 };
 export const water = {
-  vertex: common + fields + `attribute float aTop; varying float vK; varying vec3 vPos;
+  vertex:
+    common +
+    fields +
+    `attribute float aTop; varying float vK; varying vec3 vPos;
 void main(){ vec3 p = position; vec2 c = cell(p.xz*vec2(.9999,1.)); float d = texture2D(uBed, c).r, s = texture2D(uSea, c).r; vK = aTop;
   p.y = aTop > .5 ? max(s,-d)*1.25 : -d*(d>0. ? 1.+uLift : 1.); vPos = p; gl_Position = projectionMatrix*viewMatrix*vec4(p,1.); }`,
-  fragment: common + `varying float vK; varying vec3 vPos; void main(){ vec3 c = mix(vec3(.05,.20,.24), vec3(.35,.72,.78), pow(vK,6.)); gl_FragColor = vec4(c, uGlass*(.20 + .55*pow(vK,14.))); }`,
+  fragment:
+    common +
+    `varying float vK; varying vec3 vPos; void main(){ vec3 c = mix(vec3(.05,.20,.24), vec3(.35,.72,.78), pow(vK,6.)); gl_FragColor = vec4(c, uGlass*(.20 + .55*pow(vK,14.))); }`,
 };
 export const ribbon = {
   vertex: `attribute vec3 aNext; attribute vec4 aTint; attribute float aSide; uniform vec2 uPx; varying vec4 vTint; varying float vS;

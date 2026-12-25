@@ -10,6 +10,8 @@ from scipy.spatial import Delaunay
 
 DATA = os.environ.get("CBATHY", "/root/data/cbathy") + "/DemoData/"
 DAYS = {"nov16": "1447691340", "nov18": "1447862340"}
+# Measured on the 16th (m, NAVD88). For the 18th the toolbox lists only a prediction, 1.2 cm higher than its own for the 16th.
+TIDE = {"nov16": 0.2875, "nov18": 0.2994}
 XS = np.arange(560, 79, -5.0)          # offshore row first, like the simulator
 YS = np.arange(-500, 1501, 10.0)
 

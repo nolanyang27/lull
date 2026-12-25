@@ -58,8 +58,15 @@ def random_beach(rng, n, m, dx):
 
 
 def random_waves(rng, depth):
+    """One or two wave systems, for example a long swell under a choppy local wind sea."""
     hs = min(np.exp(rng.uniform(np.log(0.25), np.log(2.0))), 0.45 * depth)
-    return dict(hs=hs, tp=rng.uniform(5, 14), angle=rng.normal(0, 9), spread=rng.uniform(2, 22))
+    one = dict(hs=hs, tp=rng.uniform(5, 14), angle=rng.normal(0, 9), spread=rng.uniform(2, 28))
+    if rng.random() < 0.4:
+        return [one]
+    share = rng.uniform(0.1, 0.6)                               # of the wave energy
+    two = dict(hs=hs * np.sqrt(share), tp=rng.uniform(3.5, 9), angle=rng.normal(0, 25), spread=rng.uniform(10, 38))
+    one["hs"] = hs * np.sqrt(1 - share)
+    return [one, two]
 
 
 class Camera:
@@ -78,13 +85,24 @@ class Camera:
         self.foam = rng.uniform(0.05, 0.6)
         self.noise = np.exp(rng.uniform(np.log(0.001), np.log(0.03))) * (1 + r / rng.uniform(150, 900))
         self.flicker = rng.uniform(0, 0.02)
+        self.blur = rng.uniform(0, 0.8) if rng.random() < 0.6 else 0  # neighbouring pixels share some of the noise
+        self.bend = rng.normal(0, 1.5)                          # brightness is not a straight line in slope
         self.base = rng.uniform(0.25, 0.5) * (1 + rng.uniform(-0.3, 0.3) * r / r.max())
 
     def film(self, ex, ey, foam):
         """ex, ey: surface slopes; foam in 0..1. All (time, x, y)."""
         t = ex.shape[0]
         rng = self.rng
-        img = self.base + self.gain * (ex * self.gx + ey * self.gy)
+        s = ex * self.gx + ey * self.gy
+        img = self.base + self.gain * (s + self.bend * s * s)
         img = img + self.foam * np.sqrt(np.clip(foam, 0, 1)) * (0.8 + 0.2 * rng.standard_normal(img.shape))
-        img = img * (1 + self.flicker * rng.standard_normal((t, 1, 1))) + self.noise * rng.standard_normal(img.shape)
+        img = img * (1 + self.flicker * rng.standard_normal((t, 1, 1))) + self.noise * self.grain(img.shape)
         return np.clip(img, 0, 1).astype(np.float32)
+
+    def grain(self, shape):
+        g = self.rng.standard_normal(shape)
+        if self.blur:
+            for ax in (1, 2):
+                g = g + self.blur * (np.roll(g, 1, ax) + np.roll(g, -1, ax))
+            g /= 1 + 2 * self.blur**2
+        return g

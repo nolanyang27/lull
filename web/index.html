@@ -75,7 +75,7 @@
 <div id="page">
   <article id="proof">
     <h2>Then it read a real beach.</h2>
-    <p class="intro">On 16 November 2015, cameras on a tower at Duck, North Carolina filmed the waves for 17 minutes. The same day, the US Army Corps of Engineers measured the seabed from an amphibious vehicle. Lull was trained only on simulated beaches. We gave it the video and compared.</p>
+    <p class="intro">On 16 November 2015, cameras on a tower at Duck, North Carolina filmed the waves for 17 minutes. The same day, the US Army Corps of Engineers measured the seabed. Lull was trained only on simulated beaches. We gave it the video and compared.</p>
     <div class="duck">
       <figure><img src="data/duck.jpg" alt="The view from the research tower: brown sand, a line of white surf and a gray-green sea" width="1200" height="640"><figcaption>One of the tower cameras that day</figcaption></figure>
         <figure><canvas data-strip="frame"></canvas><figcaption>What the cameras saw, seen from above</figcaption></figure>
@@ -94,7 +94,7 @@
     <ol class="steps">
       <li><h3>Simulate</h3><p>We wrote a wave model that solves the Boussinesq equations: waves bend, steepen and break, and rips form by themselves. It ran on <b data-n="sim.trainbeaches"></b> random beaches. The same code, compiled for the web, is the sea on this page.</p></li>
       <li><h3>Film</h3><p>Each beach is filmed by a pretend camera with random height, angle, light and noise. Lull never sees the water’s true height, only pixels getting lighter and darker.</p></li>
-      <li><h3>Read</h3><p>Waves slow down in shallow water. For ten wave speeds, Lull measures how each ripple passes from one pixel to the next. A network with <b>659,372</b> weights turns that into depth, current and its own uncertainty.</p></li>
+      <li><h3>Read</h3><p>Waves slow down in shallow water. For ten bands of wave period, from long swell to short chop, Lull measures how each ripple passes from one pixel to the next. A network with <b>659,372</b> weights turns that into depth, current and its own uncertainty.</p></li>
     </ol>
   </article>
 

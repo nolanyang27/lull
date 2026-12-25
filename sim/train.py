@@ -46,6 +46,11 @@ def augment(x, y, rng):
     a = rng.integers(0, n - size + 1)
     edge = torch.zeros(n, dtype=torch.bool); edge[EDGE:] = True
     x, y, edge = x[:, :, a : a + size].clone(), y[:, :, a : a + size], edge[a : a + size]
+    for k in range(len(x)):                  # no two cameras or seas are alike, so don't lean on one channel
+        for b in np.where(rng.random(B) < 0.08)[0]:
+            x[k, b : 5 * B : B] = 0
+        x[k, 5 * B] = x[k, 5 * B] * rng.uniform(0.6, 1.4) + rng.normal(0, 0.08)
+        x[k, 5 * B + 1] = x[k, 5 * B + 1].clamp(min=0) ** float(np.exp(rng.normal(0, 0.45)))
     for k in range(len(x)):                  # seams between cameras, piers, blind strips
         if rng.random() < 0.3:
             c, s, w = rng.uniform(0, 32), rng.uniform(-0.6, 0.6), rng.uniform(0.5, 2)

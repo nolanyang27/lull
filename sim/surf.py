@@ -35,8 +35,8 @@ def sea(hs, tp, angle, spread, depth, length, rng, n=48, gamma=3.3):
     k = wavenumber(w, depth)
     th = np.radians(angle + spread * rng.standard_normal(n))
     m = np.round(k * np.sin(th) * length / (2 * np.pi))
-    ky = 2 * np.pi * m / length
-    ky = np.where(np.abs(ky) > 0.6 * k, 0, ky)
+    most = np.floor(0.8 * k * length / (2 * np.pi))        # nothing running almost along the beach
+    ky = 2 * np.pi * np.clip(m, -most, most) / length
     return a, np.sqrt(k**2 - ky**2), ky, w, rng.uniform(0, 2 * np.pi, n)
 
 

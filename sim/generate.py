@@ -12,9 +12,11 @@ SX, SY = 2, 4                       # the camera grid is 5 m by 10 m
 def simulate(rng, spin=160, record=256):
     d, deep = random_beach(rng, N, M, DX)
     wv = random_waves(rng, deep)
-    c = 0.55 * DX / (np.sqrt(G * (d.max() + 0.6 * wv["hs"])) + 1.5)
+    hs = np.sqrt(sum(q["hs"] ** 2 for q in wv))
+    c = 0.55 * DX / (np.sqrt(G * (d.max() + 0.6 * hs)) + 1.5)
     s = Surf(d, DX, dt=0.5 / np.ceil(0.5 / c), tau=1e6)
-    s.waves(*sea(**wv, depth=deep, length=M * DX, rng=rng))
+    parts = [sea(**q, depth=deep, length=M * DX, rng=rng, n=64 // len(wv)) for q in wv]
+    s.waves(*map(np.concatenate, zip(*parts)))
     s.run(spin)
     s.L.surf_average()
     frames = int(record * 2)
@@ -31,7 +33,7 @@ def simulate(rng, spin=160, record=256):
         return None
     pick = lambda a: a[::SX, ::SY].astype(np.float32).copy()
     truth = np.stack([pick(d + s.field("em")), pick(s.field("um")), pick(s.field("vm")), pick(s.field("breaking"))])
-    return ex, ey, fo, truth, wv
+    return ex, ey, fo, truth, dict(wv[0], hs=hs)
 
 
 def main(out, seed, count):

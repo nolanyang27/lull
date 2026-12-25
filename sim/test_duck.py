@@ -28,9 +28,10 @@ def read(net, video):
     return o
 
 
-def compare(depth):
+def compare(depth, day="nov16"):
     """Score on the standard method's own grid, where the survey, it and Lull all have a value."""
-    xs, ys, z, tide, _ = duck.survey()
+    xs, ys, z, _ = duck.survey()
+    tide = duck.TIDE[day]
     cx, cy, ch, ce = duck.cbathy()
     truth = Grid((ys, xs), tide - z, bounds_error=False)
     lull = Grid((duck.YS[:200], duck.XS[:96][::-1]), depth[::-1].T, bounds_error=False)
@@ -58,5 +59,5 @@ if __name__ == "__main__":
         v = duck.video(day)
         o = read(net, v)
         out[day] = o
-        print(day, json.dumps({k: ({a: round(b, 2) for a, b in x.items()} if isinstance(x, dict) else x) for k, x in compare(o[0]).items()}))
+        print(day, json.dumps({k: ({a: round(b, 2) for a, b in x.items()} if isinstance(x, dict) else x) for k, x in compare(o[0], day).items()}))
     np.savez(sys.argv[1] + ".duck.npz", **out)
