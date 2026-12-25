@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { features, Reader, CHANNELS } from "../web/js/read.js";
+import { features, textbook, period, Reader, CHANNELS } from "../web/js/read.js";
+import { quote } from "../tools/quote.mjs";
 const file = (p) => fs.readFileSync(new URL(p, import.meta.url)),
   json = (p) => JSON.parse(file(p));
 const buf = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.length);
@@ -23,4 +24,21 @@ test("the page's network gives PyTorch's answer", async () => {
   const o = r.run(f, c.rows, c.cols);
   assert.ok(far(o.depth, want.depth) < 0.01, `depth off by ${far(o.depth, want.depth)} m`);
   assert.ok(far(o.um, want.um) < 0.005);
+});
+test("the formula on the page recovers depth from a clean wave", () => {
+  // one wave, sampled as the camera would, moving at the speed Airy theory gives for 3 m of water
+  const w = (2 * Math.PI) / period(2),
+    rows = 4,
+    cols = 4,
+    video = new Float32Array(256 * rows * cols);
+  let k = w / Math.sqrt(9.81 * 3);
+  for (let n = 0; n < 200; n++) k = 0.5 * k + (0.5 * w * w) / (9.81 * Math.tanh(k * 3));
+  for (let t = 0; t < 256; t++)
+    for (let n = 0; n < rows * cols; n++) video[t * rows * cols + n] = 0.5 + 0.1 * Math.cos((w * t) / 2 - k * 5 * ((n / cols) | 0));
+  const t = textbook(features({ video, frames: 256 }, rows, cols), 2, 1, rows * cols);
+  assert.ok(Math.abs(t.depth - 3) < 0.05, `${t.depth} m`);
+});
+test("the code shown on the page is the code that runs", () => {
+  const html = String(file("../web/index.html"));
+  assert.equal(quote(html), html, "run node tools/quote.mjs");
 });

@@ -1,14 +1,21 @@
 # Lull
 
-Lull shows you a rip current from the inside, then tries to find one from the surface.
+Lull reads the seabed from the waves. It takes two minutes of video of the sea and works out how deep the water is and where it is flowing, without ever seeing the bottom.
 
 **Try it: [lull-rips.vercel.app](https://lull-rips.vercel.app)**
 
-![Four views from Lull: the beach and its question, the drift 156 m out, three groups of swimmers, and the network reading the seabed](docs/lull.jpg)
+![Four views from the page: Lull's reading drawn over the real seabed, the film it works from, two pixels being compared, and the maps inside the network](docs/lull.jpg)
 
-Open the page and you are standing on a beach. Two patches of white water, a calm strip between them, and one question: where would you swim? Tap the calm strip and the water carries you out to sea. The sea then turns to glass, and you can see why: waves push water over a sandbar, and it drains back out through the gap. After that you get three new beaches and have to find the rip yourself.
+The page goes through the algorithm in order, with live data and the code for each step:
 
-The second half is about the seabed. A rip is shaped by sand nobody on the beach can see. Lull films its own sea twice a second, measures how each wave travels between pixels, and passes that to a neural network that estimates the depth and the current. The network was trained only on simulated beaches. We then tested it on tower video of a real beach that had been surveyed on the same day.
+1. **Sea.** A wave model makes a beach where the answer is known (`sim/surf.c`).
+2. **Film.** A pretend camera films it: 40 pixels across, two frames a second, no depth anywhere (`Camera` in `web/js/read.js`).
+3. **Waves.** A Fourier transform splits each pixel's flicker into ten groups of waves (`features`).
+4. **Timing.** Waves slow down in shallow water. Comparing neighbouring pixels gives the delay, the delay gives the speed, and the speed gives a rough depth (`textbook`).
+5. **Network.** On the page's beach that formula alone is off by about 75 cm. A small U-Net weighs all the timings together and gets to about 9 cm (`Reader`).
+6. **Answer.** The reading is drawn over the real seabed. Move the gap in the sandbar and it starts again.
+
+This matters because a gap in a sandbar can feed a rip current, and nobody on the beach can see the gap. The network was trained only on simulated beaches. We then tested it on tower video of a real beach that had been surveyed on the same day.
 
 Everything runs in the browser. There is no server and no build step.
 
@@ -54,7 +61,6 @@ The toolbox has a second recording, from 18 November. Lull does worse on it: 63 
 - It cannot tell you that a beach is safe. It is a teaching tool and an experiment.
 - The real test is one beach on one calm day with no visible rip. It checks the seabed. The current estimate has only been checked against simulations.
 - The wave model ignores wind, tides that change during a run, and sand that moves.
-- Swimmers in the escape scene are points moving at a fixed speed. They show how the current acts, and say nothing about survival rates.
 
 ## Train it again
 
@@ -66,7 +72,7 @@ cd sim && python3 results.py ../net.pt SIMS && python3 export.py ../net.pt
 cd .. && node tools/start.mjs && python3 tools/readme.py
 ```
 
-You need NumPy, SciPy, PyTorch, h5py and a C compiler. The Duck data comes from the [cBathy Toolbox](https://github.com/Coastal-Imaging-Research-Network/cBathy-Toolbox) and is not copied here, apart from the small maps and the photo in `web/data`. `build.sh` rebuilds the WebAssembly, and `tools/film` renders the video.
+You need NumPy, SciPy, PyTorch, h5py and a C compiler. The Duck data comes from the [cBathy Toolbox](https://github.com/Coastal-Imaging-Research-Network/cBathy-Toolbox) and is not copied here, apart from the small maps and the photo in `web/data`. `build.sh` rebuilds the WebAssembly, `tools/quote.mjs` copies the code shown on the page out of the source files, and `sim/unseen.py` writes the twelve test beaches.
 
 ## Sources
 

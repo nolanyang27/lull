@@ -3,7 +3,7 @@ import { N, M, DX } from "./beach.js";
 
 export const ROWS = N / 2,
   COLS = M / 4; // one camera pixel covers 5 m by 10 m
-const SEG = 256,
+export const SEG = 256,
   FIRST = 7,
   BANDS = 10,
   P = ROWS * COLS;
@@ -194,6 +194,43 @@ export function features({ video, frames }, rows = ROWS, cols = COLS) {
   return out;
 }
 
+/** The wave period in the middle of band b, in seconds. */
+export const period = (b) => SEG / 2 / (FIRST + 2 * b + 0.5);
+
+/**
+ * What the textbook says, with no network: how deep is the water between pixel n and
+ * the next one toward the beach, judging by one band of waves?
+ */
+export function textbook(feat, b, n, p = ROWS * COLS) {
+  const re = feat[(BANDS + b) * p + n],
+    im = feat[(2 * BANDS + b) * p + n],
+    w = (2 * Math.PI) / period(b);
+  const turn = -Math.atan2(im, re), // the delay, as an angle
+    delay = turn / w, // in seconds
+    speed = 5 / delay, // m/s: the pixels are 5 m apart
+    k = w / speed, // how tightly packed the waves are
+    depth = Math.atanh((w * w) / (9.81 * k)) / k;
+  return { delay, speed, depth, weight: Math.hypot(re, im) };
+}
+/** The textbook answer for every pixel: the middle one of the ten bands, counting strong waves more. */
+export function textbookMap(feat) {
+  const out = new Float32Array(P).fill(NaN);
+  for (let n = 0; n < P - COLS; n++) {
+    const all = [];
+    for (let b = 0; b < BANDS; b++) {
+      const t = textbook(feat, b, n);
+      if (t.delay > 0 && t.depth > 0) all.push(t);
+    }
+    all.sort((x, y) => x.depth - y.depth);
+    let half = all.reduce((a, t) => a + t.weight, 0) / 2;
+    for (const t of all) if ((half -= t.weight) <= 0) {
+      out[n] = Math.min(t.depth, 9);
+      break;
+    }
+  }
+  return out;
+}
+
 /** Runs the trained network. `spec` lists the tensors in the weight file. */
 export class Reader {
   static async load(wasm, weights, spec) {
@@ -235,35 +272,42 @@ export class Reader {
     this.x.conv3(a, b, this.at[name + ".b.weight"], this.at[name + ".b.bias"], pad, c, h, w);
     this.x.add(x, b, c * h * w);
   }
-  run(feat, h = ROWS, w = COLS) {
+  /** `peek`, if given, collects a few of the maps inside the network, for the page to show. */
+  run(feat, h = ROWS, w = COLS, peek) {
     this.top = this.mark;
     const [A, B, C] = this.spec.widths,
       n = h * w,
       X = this.x;
     this.scratch = this.alloc(C * n * 3 + 3 * C * (h + 2) * (w + 2));
     const heap = () => new Float32Array(X.memory.buffer),
-      inp = this.alloc(feat.length);
+      inp = this.alloc(feat.length),
+      save = (x, h, w) => peek?.push({ h, w, maps: heap().slice(x >> 2, (x >> 2) + 4 * h * w) });
     heap().set(feat, inp >> 2);
     const a = this.mix("stem", inp, CHANNELS, A, n);
     this.block("d0.0", a, A, h, w);
     this.block("d0.1", a, A, h, w);
+    save(a, h, w);
     let t = this.alloc((A * n) / 4);
     X.halve(a, t, A, h, w);
     const b = this.mix("t1", t, A, B, n / 4);
     this.block("d1.0", b, B, h / 2, w / 2);
     this.block("d1.1", b, B, h / 2, w / 2);
+    save(b, h / 2, w / 2);
     t = this.alloc((B * n) / 16);
     X.halve(b, t, B, h / 2, w / 2);
     const c = this.mix("t2", t, B, C, n / 16);
     for (const k of [0, 1, 2]) this.block("d2." + k, c, C, h / 4, w / 4);
+    save(c, h / 4, w / 4);
     t = this.alloc((C * n) / 4);
     X.twice(c, t, C, h / 4, w / 4);
     X.add(b, this.mix("u1", t, C, B, n / 4), (B * n) / 4);
     this.block("e1", b, B, h / 2, w / 2);
+    save(b, h / 2, w / 2);
     t = this.alloc(B * n);
     X.twice(b, t, B, h / 2, w / 2);
     X.add(a, this.mix("u0", t, B, A, n), A * n);
     this.block("e0", a, A, h, w);
+    save(a, h, w);
     X.relu(a, A * n);
     const o = this.mix("out", a, A, 4, n) >> 2,
       f = heap(),

@@ -1,5 +1,6 @@
 // The results section: the real beach, and the scores.
 import { clamp, smooth } from "./beach.js";
+import { chart } from "./draw.js";
 const $ = (q) => document.querySelector(q),
   r = await (await fetch("data/results.json")).json(),
   { duck: d, sim: s } = r;
@@ -173,3 +174,24 @@ for (const e of document.querySelectorAll("[data-n]"))
     .split(".")
     .reduce((o, k) => o[k], r)
     .toLocaleString("en-US");
+
+// ---- twelve test beaches: real depth and current, then Lull's ----
+const g = await (await fetch("data/unseen.json")).json(),
+  all = new Int8Array(await (await fetch("data/unseen.bin")).arrayBuffer()),
+  size = g.rows * g.cols,
+  sheet = (k, m, unit) => Float32Array.from(all.subarray((k * 4 + m) * size, (k * 4 + m + 1) * size), (v) => v * unit);
+g.error.forEach((e, k) => {
+  const f = document.createElement("figure"),
+    pair = document.createElement("div"),
+    note = document.createElement("figcaption");
+  for (const m of [0, 2]) {
+    const c = document.createElement("canvas");
+    chart(c, sheet(k, m, g.depth), sheet(k, m + 1, g.current), g.rows, g.cols);
+    pair.append(c);
+  }
+  note.textContent = `Off by ${cm(e)}`;
+  f.append(pair, note);
+  $("#unseen").append(f);
+});
+$("#twelve").textContent = cm(g.error.reduce((a, b) => a + b, 0) / g.error.length);
+$("#allerr").textContent = cm(s.mae);

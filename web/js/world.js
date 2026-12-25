@@ -1,4 +1,4 @@
-// Draws the beach: sky, sand, sea, seabed, current and people.
+// Draws the beach in 3D: sky, sand, sea, seabed and current.
 import * as THREE from "../vendor/three.js";
 import { N, M, DX, WIDTH, SHORE, random } from "./beach.js";
 import { surfacePass, sea, bed, dome, skirt, water, ribbon } from "./shaders.js";
@@ -26,7 +26,7 @@ function speckle() {
   const t = new THREE.DataTexture(d, n, n);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.magFilter = THREE.LinearFilter;
-  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.minFilter = THREE.LinearMipmapNearestFilter;
   t.generateMipmaps = t.needsUpdate = true;
   return t;
 }
@@ -55,10 +55,6 @@ function grid(rows, cols, z0, z1, x0, warp) {
   g.setIndex(new THREE.BufferAttribute(idx, 1));
   return g;
 }
-
-/** Simulation metres (offshore row distance, alongshore) to world position. */
-export const place = (x, y) =>
-  new THREE.Vector3(((((y / WIDTH) % 1) + 1) % 1) * WIDTH - WIDTH / 2, 0, x - SHORE);
 
 export class World {
   constructor(canvas, waves) {
@@ -177,8 +173,8 @@ export class World {
     add(wall, mat(skirt, { side: THREE.DoubleSide }), 0);
     this.slab = add(wall, mat(water, { side: THREE.DoubleSide, transparent: true, depthWrite: false }), 1);
     this.makeCurrent();
-    this.makePeople();
     this.glass = 0;
+    this.netStrength = 1;
     this.flow = null;
   }
 
@@ -223,13 +219,6 @@ export class World {
     this.times = [this.times ? this.times[1] : time, time];
   }
 
-  height(p) {
-    if (!this.eta) return 0;
-    const i = Math.min(N - 1, Math.max(0, Math.round((p.z + SHORE) / DX))),
-      j = ((Math.round((p.x + WIDTH / 2) / DX) % M) + M) % M;
-    return Math.max(this.eta[i * M + j], -this.bed[i * M + j]) * 1.25;
-  }
-
   /** Vertical faces around the block that glass mode shows. */
   wall() {
     const x = WIDTH / 2 - 1,
@@ -262,8 +251,8 @@ export class World {
   }
 
   makeCurrent() {
-    const n = (this.count = 1500),
-      L = (this.tail = 16),
+    const n = (this.count = 1000),
+      L = (this.tail = 13),
       v = n * L * 2,
       idx = [];
     this.parts = Array.from({ length: n }, () => ({ x: 0, y: 0, life: 0, hist: new Float32Array(L * 3) }));
@@ -411,117 +400,12 @@ export class World {
     this.guessOn = on;
   }
 
-  makePeople() {
-    this.people = [];
-    this.newPerson = (color, small = false) => {
-      const c = new THREE.Color(color),
-        g = new THREE.Group(),
-        flat = (o) =>
-          new THREE.MeshBasicMaterial({
-            color,
-            transparent: true,
-            opacity: o,
-            depthTest: false,
-            depthWrite: false,
-          });
-      const head = new THREE.Mesh(
-        new THREE.SphereGeometry(0.95, 24, 16),
-        new THREE.MeshBasicMaterial({ color }),
-      );
-      head.position.y = 0.7;
-      head.renderOrder = 8;
-      const ring = new THREE.Mesh(new THREE.RingGeometry(2.1, 2.45, 48), flat(0.9));
-      ring.rotation.x = -Math.PI / 2;
-      ring.renderOrder = 7;
-      g.add(head, ring);
-      this.scene.add(g);
-      if (small) {
-        head.scale.setScalar(1.15);
-        ring.visible = false;
-      }
-      const n = small ? 160 : 700,
-        geo = new THREE.BufferGeometry(),
-        side = new Float32Array(n * 2),
-        idx = [],
-        tint = new Float32Array(n * 8);
-      for (let i = 0; i < n; i++) {
-        side[2 * i] = -1;
-        side[2 * i + 1] = 1;
-        if (i < n - 1) idx.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 2, 2 * i + 1, 2 * i + 3);
-        for (let k = 0; k < 2; k++) tint.set([c.r, c.g, c.b, 1], (2 * i + k) * 4);
-      }
-      geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(n * 6), 3));
-      geo.setAttribute("aNext", new THREE.BufferAttribute(new Float32Array(n * 6), 3));
-      geo.setAttribute("aTint", new THREE.BufferAttribute(tint, 4));
-      geo.setAttribute("aSide", new THREE.BufferAttribute(side, 1));
-      geo.setIndex(idx);
-      const trail = new THREE.Mesh(
-        geo,
-        new THREE.ShaderMaterial({
-          vertexShader: ribbon.vertex,
-          fragmentShader: ribbon.fragment,
-          uniforms: { uPx: this.px },
-          transparent: true,
-          depthTest: false,
-          depthWrite: false,
-          side: THREE.DoubleSide,
-        }),
-      );
-      if (small) for (let i = 3; i < tint.length; i += 4) tint[i] = 0.3;
-      trail.frustumCulled = false;
-      trail.renderOrder = 6;
-      geo.setDrawRange(0, 0);
-      this.scene.add(trail);
-      const p = { g, ring, trail, small, max: n, n: 0, last: null, pos: g.position };
-      this.people.push(p);
-      return p;
-    };
-  }
-  clearPeople() {
-    for (const p of this.people) this.scene.remove(p.g, p.trail);
-    this.people = [];
-  }
-  movePerson(p, x, y) {
-    const w = place(x, y);
-    w.y = this.height(w);
-    p.g.position.lerp(w, p.n ? 0.35 : 1);
-    if (p.g.position.distanceTo(w) > 40) p.g.position.copy(w);
-    if (!p.last || (p.last.distanceTo(w) > (p.small ? 5 : 1.2) && p.n < p.max)) {
-      const { position: q, aNext: x } = p.trail.geometry.attributes,
-        set = (a, i, v) => {
-          a.setXYZ(2 * i, v.x, 0.6, v.z);
-          a.setXYZ(2 * i + 1, v.x, 0.6, v.z);
-        };
-      set(q, p.n, w);
-      set(x, p.n, p.last ? w.clone().multiplyScalar(2).sub(p.last) : w);
-      if (p.last) set(x, p.n - 1, w);
-      p.last = w;
-      p.n++;
-      q.needsUpdate = x.needsUpdate = true;
-      p.trail.geometry.setDrawRange(0, Math.max(0, p.n - 1) * 6);
-    }
-  }
-
   resize(w, h, ratio) {
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h, false);
     this.px.value.set(1.6 / w, 1.6 / h);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-  }
-
-  /** Where on the water a screen point lands, in simulation metres. */
-  pick(nx, ny) {
-    const r = new THREE.Raycaster();
-    r.setFromCamera(new THREE.Vector2(nx, ny), this.camera);
-    const { origin: o, direction: d } = r.ray;
-    if (d.y > -0.005) return null;
-    const t = -o.y / d.y;
-    return { x: o.z + d.z * t + SHORE, y: o.x + d.x * t + WIDTH / 2 };
-  }
-  project(v) {
-    const p = v.clone().project(this.camera);
-    return { x: (p.x + 1) / 2, y: (1 - p.y) / 2, front: p.z < 1 };
   }
 
   draw(simTime, dt) {
@@ -531,14 +415,10 @@ export class World {
     this.u.uGlass.value = this.glass;
     this.u.uLift.value = this.glass * 5;
     this.sea.material.depthWrite = this.glass < 0.5;
-    for (const p of this.people) {
-      const k = (performance.now() / 1400) % 1;
-      p.ring.scale.setScalar(0.6 + k * 1.5);
-      p.ring.material.opacity = 0.9 * (1 - k);
-    }
     if (this.net) {
       this.net.visible = !!this.guess && !!this.guessOn;
-      this.net.material.opacity = this.grow = Math.min(1, (this.grow || 0) + dt);
+      this.grow = Math.min(1, (this.grow || 0) + dt);
+      this.net.material.opacity = this.grow * this.netStrength; // the lines crowd together on a small stage
     }
     this.slab.visible = this.glass > 0.02;
     this.moveCurrent(dt);

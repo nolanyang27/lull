@@ -1,5 +1,5 @@
-// Thin wrapper around surf.wasm, plus the swimmers that ride on it.
-import { N, M, DX, WIDTH, SHORE, clamp, random, smooth } from "./beach.js";
+// Thin wrapper around surf.wasm.
+import { N, M, DX, clamp, smooth } from "./beach.js";
 
 export const DT = 0.125;
 export const STATE = ["eta", "fluxx", "fluxy", "foam", "meanu", "meanv", "breaking"];
@@ -32,7 +32,6 @@ export class Surf {
     this.sea = ["waves", "wavekx", "waveky", "wavew", "wavephase"].map((f) =>
       heap.subarray(x[f]() >> 2, (x[f]() >> 2) + 64),
     );
-    this.swimmers = [];
     this.froth = new Float32Array(N * M);
     this.now = new Float32Array(N * M);
     this.often = new Float32Array(N * M);
@@ -95,59 +94,6 @@ export class Surf {
     for (; n > 0; n--) {
       this.x.step(1);
       if (Math.round(this.time / DT) % 4 === 0) this.linger(4 * DT);
-      for (const s of this.swimmers) if (!s.done) swim(this, s);
     }
   }
 }
-
-/** Moves one person for one time step. Below waist depth they can stand and walk in. */
-export function swim(surf, s) {
-  const h = surf.at("eta", s.x, s.y) + surf.at("depth", s.x, s.y);
-  let u = surf.at("velx", s.x, s.y),
-    v = surf.at("vely", s.x, s.y);
-  s.t += DT;
-  if (h < 0.9 && s.plan !== "drift" && s.t > 2) {
-    u = u * 0.3 + 0.5;
-    v *= 0.3;
-  } else if (s.plan === "in") u += s.speed;
-  else if (s.plan === "along") {
-    // sideways until the outward current has faded or 50 m are behind them, then in at an angle
-    const across = Math.abs(s.y - s.y0);
-    if (!s.turned && across > 20 && (across > 50 || surf.at("meanu", s.x, s.y) > -0.1)) s.turned = true;
-    if (s.turned) {
-      u += s.speed * 0.8;
-      v += s.speed * s.side * (across < 130 ? 0.6 : 0);
-    } else v += s.speed * s.side;
-  }
-  s.x = clamp(s.x + u * DT, 5, SHORE + 20);
-  s.y += v * DT;
-  s.far = Math.max(s.far, SHORE - s.x);
-  s.path += Math.hypot(u, v) * DT;
-  if (h < 0.55 && s.t > 3 && s.plan !== "drift") s.done = "ashore";
-}
-/** The same crowd for each plan, scattered over the gap. Whether someone turns left or right is a coin toss. */
-export function crowd(gap, each = 24, speed = 0.5, seed = 12) {
-  const r = random(seed),
-    list = [];
-  for (let k = 0; k < each; k++) {
-    const x = SHORE - 58 - r() * 26,
-      y = gap - 18 + r() * 32,
-      side = r() < 0.5 ? -1 : 1;
-    for (const plan of ["in", "along", "drift"]) list.push({ x, y, plan, side, speed });
-  }
-  return list;
-}
-export const person = (x, y, plan = "drift", side = 1, speed = 0.5) => ({
-  x,
-  y,
-  y0: y,
-  x0: x,
-  plan,
-  side,
-  speed,
-  t: 0,
-  far: SHORE - x,
-  path: 0,
-  turned: false,
-  done: "",
-});
