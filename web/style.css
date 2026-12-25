@@ -537,3 +537,45 @@ summary {
     background: linear-gradient(rgb(4 8 10 / 0.9), rgb(4 8 10 / 0.55) 70%, transparent);
   }
 }
+
+header {
+  transition: background 0.2s;
+}
+.reading header {
+  background: var(--bg);
+}
+#out .card {
+  gap: 13px;
+}
+#race li {
+  padding: 10px 0;
+}
+#verdict {
+  font-size: 16px;
+  color: var(--ink);
+}
+#verdict b {
+  display: block;
+  font-size: 19px;
+}
+@media (max-width: 760px) {
+  #spot {
+    min-height: 100svh;
+    padding-bottom: 0;
+  }
+  #spot .lead {
+    display: none;
+  }
+  #spot .card {
+    gap: 8px;
+    padding-bottom: 20px;
+  }
+}
+@media (max-width: 760px) {
+  #spot {
+    padding: 0;
+  }
+  #spot .card {
+    margin: 0;
+  }
+}

@@ -28,7 +28,7 @@
     <div class="side" id="choice">
       <p class="fine" id="stakes">Rips are thought to drown more than 100 people a year in the United States. In one study, 22% of beachgoers could spot one.</p>
       <p class="lead" id="say" role="status">Tap the water. The current will do the rest.</p>
-      <div class="row" id="acts"><button class="main" id="calm">Drop me in the calm strip</button><button class="quiet" id="white">In the white water</button></div>
+      <div class="row" id="acts"></div>
     </div>
   </section>
 
@@ -36,14 +36,14 @@
     <div class="card">
       <h2>The calm strip is the current.</h2>
       <p class="lead">Waves break on the <b class="sand">sandbar</b> and push water toward the beach. It has to get back out, so it drains through the <b class="red">gap</b>. The gap is deep, so waves don’t break there. From the sand, it looks like the safest place to swim.</p>
-      <p class="fine">This is a rip current. Nobody drew it: it forms here because the simulation solves the motion of the water. It is running now at <b id="ripspeed">–</b>. Depths are stretched six times.</p>
+      <p class="fine">This is a rip current. Nobody drew it: it forms here because the simulation solves the motion of the water. It is running now at <b id="ripspeed">–</b>. Depths are stretched six times. Real rips don’t always look calm: some carry foam or murky water out to sea.</p>
     </div>
   </section>
 
   <section class="scene" id="out" data-scene="out">
     <div class="card">
       <h2>So how do you get out?</h2>
-      <p class="lead">Put 72 people in the gap. They all swim at the same speed, half a meter a second. Only the plan is different.</p>
+      <p class="lead">Put 72 people in the gap. Two groups swim, at half a meter a second. The third only floats.</p>
       <ul id="race">
         <li data-plan="in"><i></i><div><b>Straight for the sand</b><span>24 people</span></div></li>
         <li data-plan="along"><i></i><div><b>Sideways first, then in</b><span>24 people</span></div></li>
@@ -67,12 +67,12 @@
     <div class="card wide">
       <h2>Can a machine read it?</h2>
       <p class="lead">The sand makes the rip, and a camera on the dune can’t see it. So a neural network watches how the waves move and draws the seabed it thinks is there, in <b class="yellow">yellow</b>.</p>
+      <p id="reading" role="status">Watching the water…</p>
       <div class="maps">
         <figure><canvas id="m-film" width="40" height="96"></canvas><figcaption>What the camera sees</figcaption></figure>
         <figure><canvas id="m-net" width="160" height="384"></canvas><figcaption>What Lull reads</figcaption></figure>
         <figure><canvas id="m-true" width="160" height="384"></canvas><figcaption>What is really there</figcaption></figure>
       </div>
-      <p id="reading" role="status">Watching the water…</p>
       <div class="dials">
         <label>Move the gap <input id="gap" type="range" min="70" max="330" value="235"></label>
         <label>Wave height <input id="hs" type="range" min="0.6" max="1.8" step="0.05" value="1.1"></label>
@@ -95,7 +95,7 @@
         <label>Slide along the beach <input id="along" type="range" min="0" max="100" value="20"></label></figure>
     </div>
     <dl id="scores"></dl>
-    <p class="note">The standard method is <a href="https://doi.org/10.1002/jgrc.20199">cBathy</a>, which fits wave physics directly and has been refined at this very beach. Its result is the one its authors publish with the data, from this one video. We leave out the strip around the research pier, the first half meter of water, and everything beyond 420 m from the sand, where that result ends. It is one beach on one calm day with no rip, so it tests the seabed and not the current.</p>
+    <p class="note">The standard method is <a href="https://doi.org/10.1002/jgrc.20199">cBathy</a>, which fits wave physics directly and has been refined at this very beach. Its result is the one its authors publish with the data, from this one video. We leave out the strip around the research pier, the first half meter of water, and everything beyond 420 m from the sand, where that result ends. It is one beach on one calm day with no rip, so it tests the seabed and not the current. <span id="small"></span></p>
   </article>
 
   <article id="method">

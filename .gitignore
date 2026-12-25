@@ -3,3 +3,4 @@ __pycache__/
 web/test.*
 node_modules/
 *.pt
+tools/film/beaches.bin

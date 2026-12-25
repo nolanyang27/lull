@@ -141,11 +141,11 @@ const low = d.score.shallow;
 row($("#scores"), [
   [
     cm(L.mae),
-    `average error at ${d.score.points.toLocaleString("en-US")} grid points. The standard method is better here, at ${cm(C.mae)}. Guessing from the distance to the waterline, with no video, gives ${cm(d.score["no video"].mae)}.`,
+    `average error, from a network that never trained on a real beach. The standard method is better, at ${cm(C.mae)}. Guessing from the distance to the waterline, with no video, gives ${cm(d.score["no video"].mae)}.`,
   ],
   [
     cm(L["mae 0.5-2 m"]),
-    `in water shallower than 2 m, against ${cm(C["mae 0.5-2 m"])} for the standard method. That is only ${low.points} points. Counting just the ${low.sure} the standard method is sure about, it’s ${cm(low.lull)} against ${cm(low.cbathy)}.`,
+    `in water shallower than 2 m. The standard method gets ${cm(C["mae 0.5-2 m"])} there.`,
   ],
   [
     "0",
@@ -166,6 +166,8 @@ row($("#simscores"), [
     "between the rip’s strongest point and where Lull put it, in the middle case.",
   ],
 ]);
+$("#small").textContent =
+  `The scores use ${d.score.points.toLocaleString("en-US")} grid points, and only ${low.points} of them are shallower than 2 m. Counting just the ${low.sure} of those that the standard method is sure about, it’s ${cm(low.lull)} against ${cm(low.cbathy)}.`;
 for (const e of document.querySelectorAll("[data-n]"))
   e.textContent = e.dataset.n
     .split(".")

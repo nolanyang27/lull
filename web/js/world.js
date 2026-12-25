@@ -387,8 +387,7 @@ export class World {
           1,
           0.79 - 0.5 * o,
           0.24 - 0.06 * o,
-          (d < 0.1 ? 0 : 0.75) *
-            (0.25 + 0.75 * Math.exp((-1.2 * r.spread[n]) / (0.2 + 0.3 * Math.max(d, 0)))),
+          (d < 0.1 ? 0 : 1) * (0.4 + 0.6 * Math.exp((-1.2 * r.spread[n]) / (0.2 + 0.3 * Math.max(d, 0)))),
         );
       }
     p.needsUpdate = c.needsUpdate = true;

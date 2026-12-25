@@ -66,13 +66,16 @@ function tick() {
     if (surf.time > restart) {
       surf.x.average(); // forget the current of the beach before
       restart = Infinity;
+      cam.clear();
+      lastRead = 0;
     }
-    if (filming && Math.round(surf.time / DT) % 4 === 0) film();
+    if (filming && restart === Infinity && Math.round(surf.time / DT) % 4 === 0) film();
   }
   if (done) frame();
   setTimeout(tick, speed > 1 ? 4 : 12);
 }
-onmessage = ({ data: m }) => {
+const early = []; // messages that came before the sea was ready
+const answer = (m) => {
   if ("speed" in m) {
     speed = m.speed;
     owed = 0;
@@ -92,6 +95,7 @@ onmessage = ({ data: m }) => {
   }
   if ("film" in m) filming = m.film;
 };
+onmessage = ({ data }) => early.push(data);
 const [wasm, bin, info] = await Promise.all([
   get("surf.wasm", "arrayBuffer"),
   get("data/start.bin", "arrayBuffer"),
@@ -107,6 +111,8 @@ surf.step(24);
 last = performance.now();
 frame();
 postMessage({ ready: true });
+onmessage = ({ data }) => answer(data);
+early.forEach(answer);
 tick();
 try {
   const [w, b, j] = await Promise.all([

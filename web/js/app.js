@@ -97,7 +97,7 @@ function judge(p) {
     text =
       moved < -8
         ? `${trip}. The waves were pushing you in. White water can knock you over, but it was heading for the beach.`
-        : `${trip}. You’ve hardly moved.`;
+        : `${trip}. You drifted about, but not out to sea.`;
   if (!text) return;
   run.over = true;
   setSpeed(1);
@@ -117,7 +117,7 @@ function reset() {
   clear();
   $("#stakes").hidden = false;
   $("#say").textContent = "Tap the water. The current will do the rest.";
-  buttons(["Drop me in the calm strip", "main", calm], ["In the white water", "quiet", white]);
+  buttons(["Drop me in the calm strip", "main", calm], ["Drop me in the white water", "quiet", white]);
   setSpeed(1);
 }
 let down = null;
@@ -161,7 +161,7 @@ function race(people) {
   $("#go").disabled = false;
   $("#go").textContent = "Run it again";
   $("#verdict").innerHTML =
-    `<b>Float first. Then swim sideways if you can.</b> This time ${count.in} of the ${EACH} who fought the current got back in five minutes, against ${count.along} of the ${EACH} who went sideways. Floating won’t always bring you in, but it keeps you breathing while you wave for help.`;
+    `<b>Float first. Then swim sideways if you can.</b> This time ${count.in} of the ${EACH} who fought the current got back in five minutes, against ${count.along} of the ${EACH} who went sideways. ${count.drift ? "" : "Nobody who floated got back by then. "}Floating saves your strength until help comes or the current lets go.`;
 }
 
 // ---- find the rip on beaches you haven't seen ----
@@ -209,15 +209,19 @@ function strongest() {
 function answer(p) {
   if (game.state !== "asking") return;
   game.state = "shown";
-  const [speed_, y] = strongest(),
+  const [peak, y] = strongest(),
     off = p.y - y;
+  let here = 0; // the fastest outward current within 25 m of the tap, along the beach
+  for (let i = Math.round((SHORE - 130) / DX); i < (SHORE - 40) / DX; i++)
+    for (let j = -10; j <= 10; j++)
+      here = Math.min(here, latest.um[i * M + ((((Math.round(p.y / DX) + j) % M) + M) % M)]);
   drop([{ x: p.x, y: p.y, plan: "drift", kind: "you", name: "Your pick" }], "spot");
-  const right = Math.abs(off) < 32;
+  const right = here < 0.6 * peak;
   game.found += right;
   $("#spotsay").textContent =
     (right
-      ? `Yes. The water there is leaving at ${(-speed_).toFixed(1)} m a second.`
-      : `Not there. The rip is ${metres(Math.abs(off))} m to the ${off > 0 ? "left" : "right"}.`) +
+      ? `Yes. This rip peaks at ${(-peak).toFixed(1)} m a second.`
+      : `${Math.abs(off) < 55 ? "Close" : "Not there"}. The rip is ${metres(Math.abs(off))} m to the ${off > 0 ? "left" : "right"}.`) +
     (game.round === 3 ? ` You found ${game.found} of 3.` : "");
   $("#next").textContent = game.round === 3 ? "Play again" : "Next beach";
   $("#next").hidden = false;
@@ -319,7 +323,7 @@ function drawRead(r) {
 const change = () => {
   home();
   drawTrue();
-  $("#reading").textContent = "Watching the water…";
+  $("#reading").textContent = "New sand. Letting the waves settle…";
 };
 $("#gap").onchange = $("#hs").onchange = change;
 
@@ -329,11 +333,11 @@ const shots = {
   // position, target, how much of glass mode; first wide, then tall screens
   hero: [
     [V(30, 44, 72), V(30, 0, -80), 0],
-    [V(32, 52, 78), V(32, 0, -62), 0],
+    [V(32, 96, 128), V(32, -14, -46), 0],
   ],
   spot: [
     [V(0, 46, 78), V(0, 0, -78), 0],
-    [V(0, 58, 92), V(0, 0, -58), 0],
+    [V(0, 128, 168), V(0, -34, -36), 0],
   ],
   under: [
     [V(-205, 170, 165), V(-62, -30, -92), 1],
@@ -440,6 +444,7 @@ function loop(now) {
     }
   } else slow = Math.max(0, slow - 1);
   const s = where();
+  document.body.classList.toggle("reading", $("#page").getBoundingClientRect().top < 70);
   if (s !== scene) enter(s);
   if (queue.length) {
     if (!clock) clock = queue[0].time;
@@ -507,6 +512,7 @@ function tags() {
     p.tag.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
   }
 }
+reset();
 requestAnimationFrame(loop);
 window.lull = {
   world,
