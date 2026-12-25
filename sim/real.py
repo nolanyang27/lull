@@ -95,7 +95,7 @@ def sandmotor(data):
                 yield dict(place="sandmotor", day=day.isoformat(), part=str(mid)), d
 
 
-def pipeline(data):
+def pipeline(data, rows=range(8, 110, 8)):
     """Ehukai Beach, Oahu: the reef of the Banzai Pipeline, from University of Hawaii surveys (Rovere's XBeach grid)."""
     text = open(f"{data}/pipe/model/pipe_waves_refined.grd").read().split("ETA=")[1:]
     X, Y = np.array([[float(v) for v in t.split()[1:]] for t in text]).reshape(2, 119, 199)
@@ -103,7 +103,7 @@ def pipeline(data):
     ok = z > -900
     f = LinearNDInterpolator(np.c_[X[ok], Y[ok]], z[ok])
     sea = np.array([X[60, 0] - X[60, -1], Y[60, 0] - Y[60, -1]]); sea /= np.hypot(*sea)
-    for j in range(8, 110, 8):
+    for j in rows:
         wet = np.where((z[j, :-1] < 0) & (z[j, 1:] >= 0))[0]
         if len(wet):
             d = cut(lambda A, B: f(A, B), (X[j, wet[-1]], Y[j, wet[-1]]), sea)

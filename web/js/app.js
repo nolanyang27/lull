@@ -87,6 +87,7 @@ function arrive(r) {
   stage.classList.remove("waiting");
   tempo();
   const mine = error(r.depth, read.real);
+  plan();
   say("");
   $("#formula-error").textContent = cm(error(formula, read.real));
   $("#formula-again").textContent = $("#formula-error").textContent;
@@ -95,6 +96,56 @@ function arrive(r) {
   $("#ms").textContent = Math.round(r.ms);
   compare();
   setTimeout(() => read && scenes.network.prepare(read), 300);
+}
+// ---- the lifeguard's view: where Lull reads the strongest current out to sea, and the least ----
+const tags = [];
+/** Works out from the reading alone what to paint, and where to plant the flags. */
+function plan() {
+  const { um, depth } = read,
+    wrap = (j) => ((j % COLS) + COLS) % COLS,
+    out = (i, j) => {
+      if (depth[i * COLS + wrap(j)] < 0.5) return 0;
+      let s = 0;
+      for (let a = -2; a <= 2; a++) for (let b = -1; b <= 1; b++) s -= um[Math.min(ROWS - 1, i + a) * COLS + wrap(j + b)] / 15;
+      return s;
+    };
+  let rip = { v: 0 };
+  const worst = new Float32Array(COLS);
+  for (let j = 0; j < COLS; j++)
+    for (let i = 54; i < ROWS - 3; i++) {
+      const v = out(i, j);
+      if (i > 62) worst[j] = Math.max(worst[j], v); // within 130 m of the waterline
+      if (v > rip.v) rip = { v, i, j };
+    }
+  // the 50 m of shore with the weakest outflow, among those in view
+  let quiet = { v: Infinity };
+  for (let j = 17; j <= 23; j++) {
+    let v = 0;
+    for (let b = -2; b <= 2; b++) v = Math.max(v, worst[j + b]);
+    if (v < quiet.v - 0.005) quiet = { v, j };
+  }
+  world.plant([quiet.j * 10 - 14, quiet.j * 10 + 14]);
+  const at = (i, j) => new THREE.Vector3(j * 10 - WIDTH / 2, 2, i * 5 - SHORE),
+    side = rip.j * 10 - WIDTH / 2;
+  tags.length = 0;
+  tags.push([$("#tag-flags"), at(ROWS - 6, quiet.j).setY(13)]);
+  if (rip.v >= 0.15) tags.push([$("#tag-rip"), at(rip.i, rip.j)]);
+  $("#tag-rip").textContent = `Rip, ${rip.v.toFixed(1)} m a second`;
+  $("#guard-now").innerHTML =
+    rip.v < 0.15
+      ? `On this beach it reads no rip right now.`
+      : `Right now it reads the strongest one ${Math.abs(side) < 15 ? "straight ahead" : `${Math.round(Math.abs(side) / 10) * 10} m to the ${side < 0 ? "left" : "right"}`}, leaving at <b>${rip.v.toFixed(1)} m a second</b>.`;
+}
+/** Keeps the two labels over the things they name. */
+function label() {
+  const on = world.u.uMark.value > 0.6;
+  for (const t of [$("#tag-rip"), $("#tag-flags")]) t.hidden = !on || !tags.some(([e]) => e === t);
+  if (!on) return;
+  for (const [e, p] of tags) {
+    const q = p.clone().project(world.camera),
+      half = e.offsetWidth / 2 + 8;
+    e.style.transform = `translate(-50%, -100%) translate(${clamp(((q.x + 1) / 2) * W, half, W - half).toFixed(1)}px, ${(((1 - q.y) / 2) * H).toFixed(1)}px)`;
+  }
 }
 const fastest = () => latest.um.reduce((m, u) => Math.min(m, u), 0);
 function forget() {
@@ -146,6 +197,8 @@ function mark() {
   document.querySelectorAll("[data-where]").forEach((e) => (e.textContent = p.name));
   $("#where").innerHTML = `<b>${p.name}</b> ${p.when}`;
   $("#about").textContent = p.about;
+  $("#cause").textContent = p.cause;
+  [$("#calm").textContent, $("#white").textContent] = p.spots;
   document.body.classList.toggle("real", place !== "practice");
 }
 for (const box of document.querySelectorAll(".places"))
@@ -190,6 +243,7 @@ $("#ink").addEventListener("click", over);
 let moving = 0;
 $("#gap").oninput = (e) => {
   beach.channels[0].y = +e.target.value;
+  owing = true;
   moving ||= requestAnimationFrame(() => {
     moving = 0;
     bed = makeBeach(beach);
@@ -200,13 +254,16 @@ $("#gap").oninput = (e) => {
     out();
   });
 };
-$("#gap").onchange = (e) => {
-  e.target.oninput(e);
+let owing = false; // whether the water has yet to hear that the sand moved
+const settle = () => {
+  if (!owing) return;
+  owing = false;
   $("#wait").hidden = false;
   say("The sand has moved. Letting the waves settle, sped up.");
   worker.postMessage({ beach });
-  setSpeed(10);
+  tempo();
 };
+for (const e of ["change", "pointerup", "blur"]) $("#gap").addEventListener(e, () => requestAnimationFrame(settle));
 
 // ---- the swim ----
 const tell = (text) => ($("#say").textContent = text);
@@ -224,6 +281,7 @@ function out() {
   world.drop(null);
   worker.postMessage({ drop: null });
 }
+const other = () => PLACES[place].spots[0].replace(/^./, (c) => c.toLowerCase());
 function drift({ x, y, t }) {
   world.float({ x, y });
   const now = SHORE - x,
@@ -236,8 +294,8 @@ function drift({ x, y, t }) {
     moved > 25
       ? `${trip}, and you didn’t swim a stroke.`
       : moved < -8
-        ? `${trip}. The breaking waves pushed you in. Now try the calm strip.`
-        : `${trip}. Not much happened here. Try the calm strip.`,
+        ? `${trip}. The breaking waves pushed you in. Now try ${other()}.`
+        : `${trip}. Not much happened here. Try ${other()}.`,
   );
   if (moved > 25) {
     $("#next").textContent = "See what’s under you";
@@ -298,7 +356,7 @@ function where() {
 }
 /** How fast the simulation runs: quicker while someone waits for it, and not at all when nobody can see it. */
 function tempo() {
-  setSpeed(waiting && read === null && count ? 10 : !seen || document.hidden ? 0 : ride && step === "swim" ? 8 : 1);
+  setSpeed(!seen || document.hidden ? 0 : waiting && !read && count ? 10 : ride && step === "swim" ? 8 : 1);
 }
 addEventListener("scroll", where, { passive: true });
 document.addEventListener("visibilitychange", where);
@@ -307,7 +365,8 @@ document.addEventListener("visibilitychange", where);
 const V = (...a) => new THREE.Vector3(...a);
 const GLASS = [V(-222, 262, 236), V(-6, -78, -112), 1],
   SHORE_VIEW = [V(8, 62, 92), V(4, 0, -52), 0],
-  shots = { swim: SHORE_VIEW, lull: GLASS, answer: GLASS, sea: SHORE_VIEW };
+  TOWER = [V(0, 92, 132), V(0, 0, -62), 0],
+  shots = { swim: SHORE_VIEW, lull: GLASS, answer: GLASS, sea: SHORE_VIEW, guard: TOWER };
 /** Straight down from high enough that the sea lines up with the film as the drawing shows it. */
 function above() {
   const { x, y, w, h } = scenes.film.layout(W, H).film,
@@ -419,6 +478,9 @@ function frame(now) {
   }
   aim(dt, now / 1000);
   world.showGuess(open);
+  const painted = step === "guard" && read && landed ? 1 : 0;
+  world.u.uMark.value += (painted - world.u.uMark.value) * (still ? 1 : 1 - Math.exp(-dt * 3));
+  label();
   if (world.times) world.draw(clock, dt);
 }
 mark();

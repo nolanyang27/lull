@@ -47,7 +47,7 @@ void main(){
 // uSea: smoothed surface; uBed: depth, slopes; uFlow: mean current; both repeat along the beach.
 const fields = /* glsl */ `
 uniform sampler2D uSea, uBed, uFlow; uniform vec2 uSpan; uniform float uShore;
-uniform vec4 uWave[24]; uniform float uAmp[24];
+uniform vec4 uWave[24]; uniform float uAmp[24], uMark;
 vec2 cell(vec2 p){ return vec2(p.x/uSpan.x + .5, clamp((p.y + uShore)/uSpan.y, .002, .998)); }
 `;
 
@@ -134,6 +134,15 @@ void main(){
   // distance haze
   vec3 haze = mix(day(normalize(vec3(-view.x, .012, -view.z))), vec3(.01,.017,.022), uGlass);
   col = mix(col, haze, 1.-exp(-pow(dist/2300., 1.5)));
+  // the lifeguard's view: Lull's reading painted on the water, with chevrons that move the way the water does
+  if (uMark > 0. && abs(vPos.x) < uSpan.x*.5) {
+    float wet = smoothstep(.25,.7,depth)*uMark, away = smoothstep(.15,.30,-flow.g)*wet;
+    float q = fract((vPos.z + uTime*2.4 - abs(fract(vPos.x/13.) - .5)*9.)/11.);
+    float arrow = smoothstep(0.,.07,q)*smoothstep(.46,.38,q);
+    col = mix(col, vec3(2.1,.13,.04), away*(.42 + .46*arrow));
+    float hatch = smoothstep(.40,.52,abs(fract((vPos.x + vPos.z)/7.) - .5)*1.35);
+    col = mix(col, vec3(.95), hatch*flow.b*wet*(1.-away)*.34);
+  }
   lookc = tone(col);
   }
   // glass: the surface becomes a thin lit skin over the seabed

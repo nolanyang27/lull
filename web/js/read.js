@@ -253,12 +253,10 @@ export class Reader {
     const r = new Reader();
     r.x = instance.exports;
     r.spec = spec;
-    const need = (weights.byteLength / 2) * 4 + 40e6,
-      mem = r.x.memory;
-    if (mem.buffer.byteLength < need) mem.grow(Math.ceil((need - mem.buffer.byteLength) / 65536));
+    r.room(weights.byteLength * 2 + 1e6);
     r.top = r.x.base();
     r.at = {};
-    const f = new Float32Array(mem.buffer),
+    const f = new Float32Array(r.x.memory.buffer),
       q = new Int16Array(weights);
     for (const { name, start, size, scale } of spec.tensors) {
       const p = r.alloc(size);
@@ -268,6 +266,11 @@ export class Reader {
     }
     r.mark = r.top;
     return r;
+  }
+  room(bytes) {
+    const m = this.x.memory,
+      more = bytes - m.buffer.byteLength;
+    if (more > 0) m.grow(Math.ceil(more / 65536));
   }
   alloc(n) {
     const p = this.top;
@@ -290,6 +293,7 @@ export class Reader {
   /** `peek`, if given, collects a few of the maps inside the network, for the page to show. */
   run(feat, h = ROWS, w = COLS, peek) {
     this.top = this.mark;
+    this.room(this.mark + 4000 * (h + 2) * (w + 2));
     const [A, B, C] = this.spec.widths,
       n = h * w,
       X = this.x;

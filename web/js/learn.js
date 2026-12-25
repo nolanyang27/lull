@@ -17,7 +17,6 @@ for (let b = 0; b < g.beaches; b++) {
 }
 let t = still ? last : 0,
   held = false,
-  seen = false,
   shown = -1;
 const seenBeaches = (s) => (s * 16).toLocaleString("en-US");
 function paint() {
@@ -70,10 +69,11 @@ function line(t) {
   c.fill();
 }
 let prev = 0,
-  rest = 0;
+  rest = 0,
+  next = 0;
 function run(now) {
-  if (!seen || held) return;
-  requestAnimationFrame(run);
+  if (held) return;
+  next = requestAnimationFrame(run);
   const dt = Math.min(0.1, (now - prev) / 1000);
   prev = now;
   if (t < last) t = Math.min(last, t + dt * 1.7);
@@ -89,10 +89,8 @@ paint();
 new ResizeObserver(() => line(t)).observe(curve);
 if (!still)
   new IntersectionObserver(([e]) => {
-    const was = seen;
-    seen = e.isIntersecting;
-    if (seen && !was) {
-      prev = performance.now();
-      requestAnimationFrame(run);
-    }
+    cancelAnimationFrame(next);
+    if (!e.isIntersecting) return;
+    prev = performance.now();
+    next = requestAnimationFrame(run);
   }).observe($("#replay"));

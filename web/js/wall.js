@@ -177,6 +177,20 @@ const find = (e) => {
 };
 canvas.addEventListener("pointermove", (e) => e.pointerType === "mouse" && look(find(e)));
 canvas.addEventListener("click", (e) => look(find(e)));
+canvas.addEventListener("keydown", (e) => {
+  const [a, b] = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key] ?? [];
+  if (a === undefined) return;
+  e.preventDefault();
+  // the nearest map that way
+  const far = (t) => {
+    const x = (t.X - over.X) / over.S,
+      y = (t.Y - over.Y) / over.S,
+      on = x * a + y * b;
+    return on > 0.5 ? on + 3 * Math.abs(x * b + y * a) : Infinity;
+  };
+  const best = tiles.reduce((m, t) => (far(t) < far(m) ? t : m), over);
+  if (far(best) < Infinity) look(best);
+});
 const press = (kind, value) =>
   document.querySelectorAll(`[data-${kind}]`).forEach((b) => b.setAttribute("aria-pressed", b.dataset[kind] === value));
 for (const b of document.querySelectorAll("[data-sort]"))

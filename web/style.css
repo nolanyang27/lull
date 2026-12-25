@@ -139,6 +139,7 @@ header {
 .flat #sea,
 .flat #maps,
 [data-step="sea"] #maps,
+[data-step="guard"] #maps,
 [data-step="swim"] #maps {
   opacity: 0;
   pointer-events: none;
@@ -146,6 +147,23 @@ header {
 .flat #ink {
   opacity: 1;
   pointer-events: auto;
+}
+.tag {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  top: 0;
+  background: #d8331a;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 650;
+  white-space: nowrap;
+  padding: 5px 11px 6px;
+  border-radius: 6px;
+}
+.tag.flags {
+  background: var(--yellow);
+  color: var(--ink);
 }
 #rail {
   position: absolute;
@@ -231,7 +249,8 @@ header {
   color: var(--light);
   font-weight: 650;
   text-decoration: none;
-  padding: 13px 22px 14px;
+  padding: 11px 20px 12px;
+  border: 2px solid var(--ink);
   border-radius: 8px;
 }
 .go:hover {
@@ -240,7 +259,6 @@ header {
 button.go {
   font: inherit;
   font-weight: 650;
-  border: 2px solid var(--ink);
   cursor: pointer;
 }
 .go.plain {
@@ -431,6 +449,37 @@ article ul {
   font-size: 14.5px;
   margin-top: 7px;
 }
+.reading {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  gap: clamp(28px, 5vw, 72px);
+  align-items: center;
+  margin: 44px 0 40px;
+}
+.reading > div {
+  display: grid;
+  gap: 16px;
+}
+#tower-now {
+  font-size: clamp(22px, 2.1vw, 30px);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-weight: 600;
+  min-height: 3.6em;
+}
+.go:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+#ladder {
+  width: 100%;
+  height: 230px;
+  display: block;
+}
+.reading figcaption {
+  font-size: 14.5px;
+  margin-top: 8px;
+}
 .cut {
   grid-column: 1 / -1;
   background: var(--tank);
@@ -551,7 +600,8 @@ summary {
   display: none;
 }
 .real #dial,
-.real .ours {
+.real .ours,
+body:not(.real) .theirs {
   display: none;
 }
 
@@ -720,7 +770,7 @@ summary {
   margin: 0;
 }
 .scrub {
-  height: 420vh;
+  height: 300vh;
 }
 .hold {
   position: sticky;
@@ -740,7 +790,7 @@ summary {
   left: var(--pad);
   top: 0;
   bottom: 0;
-  width: min(400px, 40%);
+  width: min(400px, 33%);
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -837,8 +887,8 @@ summary {
   }
   #rail {
     padding: 10px var(--pad);
-    gap: 14px;
-    font-size: 13.5px;
+    gap: 8px;
+    font-size: clamp(11.5px, 3.3vw, 13.5px);
     justify-content: space-between;
   }
   #maps {
@@ -870,6 +920,7 @@ summary {
   }
   .two,
   .duck,
+  .reading,
   #replay,
   .board,
   .stale {
@@ -897,7 +948,7 @@ summary {
     font-size: 14.5px;
   }
   .scrub {
-    height: 340vh;
+    height: 260vh;
   }
   .over {
     width: auto;

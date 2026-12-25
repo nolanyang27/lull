@@ -81,6 +81,7 @@ export class World {
       uFlow: { value: null },
       uSpan: { value: new THREE.Vector2(WIDTH, N * DX) },
       uShore: { value: SHORE },
+      uMark: { value: 0 },
       uWave: { value: Array.from({ length: 24 }, () => new THREE.Vector4()) },
       uAmp: { value: new Array(24).fill(0) },
     };
@@ -176,6 +177,7 @@ export class World {
     this.slab = add(wall, mat(water, { side: THREE.DoubleSide, transparent: true, depthWrite: false }), 1);
     this.makeCurrent();
     this.makeSwimmer();
+    this.makeFlags();
     this.glass = 0;
     this.netStrength = 1;
     this.flow = null;
@@ -326,6 +328,54 @@ export class World {
     this.swimmer = { all, g, ring, path, n: 0, at: null, tile: 0, beat: 0 };
     this.drop(null);
   }
+  /** Two red and yellow flags for the lifeguard's view, drawn larger than real ones. */
+  makeFlags() {
+    const all = (this.flags = new THREE.Group());
+    for (let k = 0; k < 2; k++) {
+      const cloth = new THREE.PlaneGeometry(4.6, 3, 12, 2),
+        tint = [];
+      const a = cloth.toNonIndexed().attributes.position;
+      for (let n = 0; n < a.count; n += 3) {
+        const up = (a.getY(n) + a.getY(n + 1) + a.getY(n + 2)) / 3 > 0;
+        for (let q = 0; q < 3; q++) tint.push(...(up ? [0.86, 0.16, 0.08] : [1, 0.79, 0.24]));
+      }
+      const g = cloth.toNonIndexed();
+      g.setAttribute("color", new THREE.Float32BufferAttribute(tint, 3));
+      const flag = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })),
+        pole = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 8, 8), new THREE.MeshBasicMaterial({ color: 0xe9e2d4 })),
+        one = new THREE.Group();
+      flag.position.set(2.4, 6.3, 0);
+      flag.userData.rest = g.attributes.position.array.slice();
+      pole.position.y = 4;
+      one.add(pole, flag);
+      all.add(one);
+    }
+    all.visible = false;
+    this.scene.add(all);
+  }
+  /** Plants the flags at the edge of the water, at two distances along the beach. */
+  plant(ys) {
+    this.flags.children.forEach((f, k) => {
+      const j = ((Math.round(ys[k] / DX) % M) + M) % M;
+      let i = N - 1;
+      while (i > 0 && this.bed[i * M + j] < -0.45) i--;
+      f.position.set(j * DX - WIDTH / 2, -this.bed[i * M + j] - 0.3, i * DX - SHORE);
+    });
+  }
+  wave(t) {
+    this.flags.visible = this.u.uMark.value > 0.02;
+    if (!this.flags.visible) return;
+    this.flags.children.forEach((f, k) => {
+      const { geometry, userData } = f.children[1],
+        a = geometry.attributes.position;
+      for (let n = 0; n < a.count; n++) {
+        const x = userData.rest[n * 3] + 2.3;
+        a.setZ(n, Math.sin(x * 1.5 - t * 6 + k) * 0.16 * x);
+      }
+      a.needsUpdate = true;
+      f.scale.y = this.u.uMark.value;
+    });
+  }
   /** Puts the swimmer down at once at `p`, in simulation metres, or takes them out of the water. */
   drop(p) {
     const s = this.swimmer;
@@ -471,6 +521,7 @@ export class World {
           const at = (f) => (f[p + q] * (1 - v) + f[p + s] * v) * (1 - u) + (f[p + 40 + q] * (1 - v) + f[p + 40 + s] * v) * u;
           a[c * 4] = half((vm[c] = at(r.vm)));
           a[c * 4 + 1] = half((um[c] = at(r.um)));
+          a[c * 4 + 2] = half(Math.min(1, Math.max(0, (at(r.spread) - 0.3) / 0.25)));
         }
       this.flow = { um, vm };
     }
@@ -549,6 +600,7 @@ export class World {
       this.grow = Math.min(1, (this.grow || 0) + dt);
       this.net.material.opacity = this.grow * this.netStrength; // the lines crowd together on a small stage
     }
+    this.wave(simTime);
     this.slab.visible = this.glass > 0.02;
     this.moveCurrent(dt);
     const s = this.swimmer;

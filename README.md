@@ -15,7 +15,9 @@ The page opens with one question, where would you swim? Click the water and the 
 5. **Network.** On the page's beach that formula alone is off by about 75 cm, or 41 cm if each pixel's timing is averaged with its neighbours'. A small U-Net weighs all the timings together and gets to 8 or 9 cm (`Reader`).
 6. **Answer.** The seabed and the rips it read are drawn over the true sand. Move the gap in the sandbar, or switch to the real seabed off Duck, the Dutch Sand Motor or Hawaii's Banzai Pipeline, and it starts again.
 
-This matters because a gap in a sandbar can feed a rip current, and nobody on the beach can see the gap. The network was trained only on simulated beaches. We then tried it on 294 pieces of real, surveyed seabed with simulated waves over them, and on tower video of a real beach that had been surveyed on the same day. The rest of the page shows the network learning, all 294 maps, and four years of real sand moving in 3D.
+A last view paints the reading on the water as a lifeguard might see it. That one is a mock-up.
+
+This matters because a gap in a sandbar can feed a rip current, and most people on the beach can't recognise one. The network was trained only on simulated beaches. We then tried it on 294 pieces of real, surveyed seabed with simulated waves over them, and on tower video of a real beach that had been surveyed on the same day. The page reads that video too, live. The rest shows the network learning, all 294 maps, and four years of real sand moving in 3D.
 
 Everything runs in the browser. There is no server and no build step.
 
@@ -40,9 +42,9 @@ npm test           # wave physics, and the page's network against PyTorch (about
 
 ## Results
 
-**On 260 simulated beaches kept out of training** (780 clips), the average depth error is 17 cm. Guessing from the distance to the waterline, with no video, gives 74 cm. Of the 330 clips with a rip (0.3 m/s or more over 25 by 30 m), 98% were flagged, and so were 5% of the 237 clips with almost no outward current. 213 clips fell in between and are left out of those two numbers. Half of the rips were placed within 14 m of the strongest outflow, and 62% within 30 m. The current is rougher than the depth: its error is 0.06 m/s where a typical current is 0.09 m/s (both root mean squares).
+**On 260 simulated beaches kept out of training** (780 clips), the average depth error is 17 cm. Guessing from the distance to the waterline, with no video, gives 74 cm. Of the 330 clips with a rip (0.3 m/s or more over 25 by 30 m), 98% were flagged (Lull reading 0.15 m/s or more), and so were 5% of the 237 clips where the real current stayed under 0.15 m/s. 213 clips fell in between and are left out of those two numbers. Half of the rips were placed within 14 m of the strongest outflow, and 62% within 30 m. The current is rougher than the depth: its error is 0.06 m/s where a typical current is 0.09 m/s (both root mean squares).
 
-**On 294 pieces of real seabed under simulated waves**, the average depth error is 26 cm, and 72 cm for a guess with no video. They come from 71 published surveys of three coasts. Each piece was turned to face the sea, cut to 400 by 440 m, capped at 7.2 m deep, blended at the sides because the model repeats, and filmed under one random sea. None were used in training. Neighbouring pieces and dates look alike, so this is a wide test and not 294 independent beaches.
+**On 294 pieces of real seabed under simulated waves**, the average depth error is 26 cm, and 72 cm for a guess with no video. They come from 71 published surveys of three coasts (one of Duck's 39 had bad soundings). Each piece was turned to face the sea, cut to 400 by 440 m, capped at 7.2 m deep, blended at the sides because the model repeats, and filmed under one random sea. None were used in training. Neighbouring pieces and dates look alike, so this is a wide test and not 294 independent beaches.
 
 | Coast | Surveys | Pieces | Lull | No video | Lull, to 4 m deep |
 |---|---|---|---|---|---|
@@ -58,13 +60,15 @@ npm test           # wave physics, and the page's network against PyTorch (about
 | cBathy, the standard method | 27 cm | 61 cm | 19 cm | 26 cm |
 | No video, average simulated profile from the waterline | 56 cm | 48 cm | 65 cm | 53 cm |
 
+The page reads the same video live, two minutes at a time, once each and without the mirror image. Its eight readings are off by 26 to 41 cm. Averaged as they come in, they go from 38 cm to 28 cm. A test checks that the browser's code gets the same scores as PyTorch.
+
 cBathy is better overall. Lull is closer in the shallowest water, though that column is only 144 points. Restricted to the 128 where cBathy trusts itself (its error estimate is under 0.5 m), the shallow errors are 23 cm and 50 cm.
 
 This was not a blind test. Early versions did badly at Duck, and comparing its video with the simulated ones showed why: our waves came from too few directions, our cameras were too clean, and a 17-minute recording is smoother than the 2 to 4 minute clips used in training. All three were changed. The network was never trained on Duck.
 
 The toolbox has a second recording, from 18 November. Lull does worse on it: 63 cm, mostly by reading the deeper water as too shallow. That is worse than the 57 cm from a guess with no video. The only survey to compare with was two days old by then, so some of that may be sand that moved.
 
-For scale: Duck was surveyed 39 times from May 2015 to April 2019. On the ground used in the video test, two surveys made 60 to 100 days apart differ by 36 cm on average (43 pairs), and 80% of the surf zone rose or fell by more than two metres over the four years (`sim/years.py`).
+For scale: Duck was surveyed 39 times from May 2015 to April 2019. On the ground used in the video test, two surveys made 60 to 100 days apart differ by 36 cm on average (43 pairs), and 80% of the surf zone stood more than two metres higher in one survey than in another over the four years (`sim/years.py`).
 
 ## What it cannot do
 
@@ -92,10 +96,11 @@ python3 real_score.py ../net.pt SIMS SURVEYS real.npz   # the scores, into web/d
 python3 atlas.py SIMS real_each.npz                     # the walls of small maps
 python3 years.py SURVEYS                                # how the sand moved between surveys
 python3 places.py SURVEYS                               # the three beaches you can visit
+CBATHY=SURVEYS/cbathy python3 duck_live.py ../net.pt    # the Duck video, packed for the browser
 python3 learning.py SIMS learn.npz real.npz 58 216 293  # the replay of the network learning
 ```
 
-You need NumPy, SciPy, PyTorch, h5py and a C compiler. The Duck data comes from the [cBathy Toolbox](https://github.com/Coastal-Imaging-Research-Network/cBathy-Toolbox) and is not copied here, apart from the small maps and the photo in `web/data`. `build.sh` rebuilds the WebAssembly, `tools/quote.mjs` copies the code shown on the page out of the source files, and `tools/film` makes the video.
+You need NumPy, SciPy, PyTorch, h5py and a C compiler. The Duck data comes from the [cBathy Toolbox](https://github.com/Coastal-Imaging-Research-Network/cBathy-Toolbox). Only what the page shows is copied here, in `web/data`: small maps, a photo, and the video resampled to Lull's grid. `build.sh` rebuilds the WebAssembly, `tools/quote.mjs` copies the code shown on the page out of the source files, and `tools/film` makes the video.
 
 ## Sources
 

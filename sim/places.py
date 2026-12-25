@@ -1,16 +1,17 @@
 """python3 places.py DATA  -  saves the three real seabeds you can visit on the page, and a small map of each.
 
-They were picked by eye from every() for having a clear current out to sea under the page's waves."""
+They were picked by hand for a clear current out to sea that Lull also reads, so they show it at its better end.
+The page's wall has the rest. Two are among those 294; the Pipeline piece is cut around a channel in the reef."""
 import json, os, sys
 import numpy as np
 from PIL import Image
 from atlas import tile
 from generate import SX, SY
-from real import every
+from real import duck, pipeline, sandmotor
 
-PICK = dict(duck=("2018-12-13", "south"), sandmotor=("2014-07-02", "-1100"), pipeline=("", "598018 2396003"))
+PICK = dict(duck=("2015-11-16", "south"), sandmotor=("2013-12-13", "-1100"), pipeline=("", "598632 2396707"))
 web = "../web/data"
-for what, d in every(sys.argv[1]):
+for what, d in (*duck(sys.argv[1]), *sandmotor(sys.argv[1]), *pipeline(sys.argv[1], [76])):
     id = what["place"]
     if PICK[id] == (what["day"], what["part"]):
         os.makedirs(f"{web}/{id}", exist_ok=True)

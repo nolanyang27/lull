@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { features, textbook, period, Reader, CHANNELS } from "../web/js/read.js";
+import { unpack, readFilm, score } from "../web/js/tower.js";
 import { quote } from "../tools/quote.mjs";
 const file = (p) => fs.readFileSync(new URL(p, import.meta.url)),
   json = (p) => JSON.parse(file(p));
@@ -24,6 +25,12 @@ test("the page's network gives PyTorch's answer", async () => {
   const o = r.run(f, c.rows, c.cols);
   assert.ok(far(o.depth, want.depth) < 0.01, `depth off by ${far(o.depth, want.depth)} m`);
   assert.ok(far(o.um, want.um) < 0.005);
+});
+test("the browser reads the real video from Duck and scores what PyTorch scored", async () => {
+  const r = await Reader.load(file("../web/net.wasm"), buf(file("../web/data/net.bin")), json("../web/data/net.json")),
+    live = json("../web/data/duck/live.json");
+  const film = await unpack(new Blob([file("../web/data/duck/video6.bin")]).stream());
+  assert.ok(Math.abs(score(readFilm(film, r), live.points) - live.alone[6]) < 0.001);
 });
 test("the formula on the page recovers depth from a clean wave", () => {
   // one wave, sampled as the camera would, moving at the speed Airy theory gives for 3 m of water

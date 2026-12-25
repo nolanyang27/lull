@@ -180,6 +180,8 @@ async function load(id) {
 async function choose(id) {
   const c = await load(id);
   coast = c;
+  at = Math.min(at, c.days.length - 1);
+  want = Math.min(want, c.days.length - 1);
   scene.clear();
   const across = Math.min(260, c.cols * 5),
     down = Math.min(260, c.rows * 5);
@@ -207,9 +209,8 @@ async function choose(id) {
 // ---- where we are in time: the scroll sets it, and so can the slider or a drag ----
 let want = 0,
   at = 0,
-  held = 0,
+  held = null, // where the page was when the slider last set the time; scrolling on takes over again
   shown = -1,
-  seen = false,
   turn = 0,
   W = 0,
   H = 0;
@@ -217,11 +218,13 @@ const date = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", 
 function scroll() {
   const b = section.querySelector(".scrub").getBoundingClientRect(),
     room = b.height - innerHeight;
-  if (room > 0 && coast && performance.now() > held) want = clamp((-b.top - innerHeight * 0.05) / (room * 0.9)) * (coast.days.length - 1);
+  if (held !== null && Math.abs(scrollY - held) < 180) return;
+  held = null;
+  if (room > 0 && coast) want = clamp((-b.top - innerHeight * 0.05) / (room * 0.9)) * (coast.days.length - 1);
 }
 slider.oninput = () => {
   want = +slider.value;
-  held = performance.now() + 1500;
+  held = scrollY;
 };
 for (const b of document.querySelectorAll("[data-coast]")) b.onclick = () => choose(b.dataset.coast).then(scroll);
 addEventListener("scroll", scroll, { passive: true });
@@ -236,10 +239,10 @@ function size() {
   camera.aspect = W / H;
 }
 let prev = 0,
-  spin = 0;
+  spin = 0,
+  next = 0;
 function draw(now) {
-  if (!seen) return;
-  requestAnimationFrame(draw);
+  next = requestAnimationFrame(draw);
   const dt = Math.min(0.1, (now - prev) / 1000);
   prev = now;
   if (!coast || !W) return;
@@ -256,8 +259,8 @@ function draw(now) {
   spin += (turn - spin) * (1 - Math.exp(-dt * 3));
   // stand far enough back that the whole block fits, whatever the window's shape
   const [x, y, z] = coast.eye,
-    side = W > 900 && canvas.closest(".hold") ? 0.2 : 0, // make room for the words
-    fit = Math.max(coast.wide * 1.16, coast.long * 1.35 * camera.aspect) * (side || W < 900 ? coast.reach : 1.12),
+    side = W > 900 && canvas.closest(".hold") ? (W > 1240 ? 0.2 : 0.23) : 0, // make room for the words
+    fit = Math.max(coast.wide * 1.16, coast.long * 1.35 * camera.aspect) * (side || W < 900 ? coast.reach : 1.12) * (W > 900 && W <= 1240 ? 1.18 : 1),
     dist = fit / 2 / Math.tan((15 * Math.PI) / 180) / Math.min(camera.aspect, 1.9),
     a = Math.atan2(x, z) + spin + (still ? 0 : Math.sin(now / 9000) * 0.05),
     flat = Math.hypot(x, z),
@@ -279,11 +282,10 @@ function draw(now) {
 }
 new ResizeObserver(size).observe(canvas);
 new IntersectionObserver(([e]) => {
-  if (e.isIntersecting && !seen) {
-    seen = true;
-    prev = performance.now();
-    requestAnimationFrame(draw);
-  } else if (!e.isIntersecting) seen = false;
+  cancelAnimationFrame(next);
+  if (!e.isIntersecting) return;
+  prev = performance.now();
+  next = requestAnimationFrame(draw);
 }).observe(canvas);
 await choose("duck");
 size();
@@ -317,7 +319,7 @@ function plot(t) {
     c.fillStyle = "rgb(246 241 232 / .75)";
   }
   c.textAlign = "center";
-  for (const d of [0, 50, 100, 150]) c.fillText(d ? `${d} days` : "same day", Math.max(L + 26, X(d)), h - 14);
+  for (const d of small ? [0, 100] : [0, 50, 100, 150]) c.fillText(d ? `${d} days` : "same day", Math.max(L + 26, X(d)), h - 14);
   c.textAlign = "left";
   const pts = info.duck.points.filter(([d]) => d <= most);
   for (const [d, v] of pts) {
@@ -359,4 +361,4 @@ new IntersectionObserver(
   { threshold: 0.4 },
 ).observe(chart);
 document.fonts.ready.then(() => plot(grown));
-window.sandYears = { choose, set: (v) => ((want = at = v), (held = Infinity)), get coast() { return coast; } }; // for tests and filming
+window.sandYears = { choose, set: (v) => ((want = at = v), (held = scrollY)), get coast() { return coast; } }; // for tests and filming
