@@ -60,7 +60,7 @@ varying vec3 vPos; varying float vFar; varying vec2 vSlope;
 void main(){
   vec3 p = position; vec2 c = cell(p.xz);
   float inside = smoothstep(-uShore + 8., -uShore + 45., p.z);
-  float y = texture2D(uSea, c).r, far = 0., fade = exp(-max(-uShore-p.z,0.)/900.); vSlope = vec2(0.);
+  float y = texture2D(uSea, c).r, far = 0., fade = exp(-max(-uShore-p.z,0.)/420.); vSlope = vec2(0.);
   if (inside < 1.) for (int i=0;i<24;i++) { float a = uWave[i].x*(p.z+uShore) + uWave[i].y*(p.x+uSpan.x*.5) - uWave[i].z*uTime + uWave[i].w;
     far += uAmp[i]*cos(a); vSlope -= uAmp[i]*sin(a)*uWave[i].yx*fade; }
   y = mix(far*fade, y, inside);
@@ -140,8 +140,6 @@ void main(){
     float q = fract((vPos.z + uTime*2.4 - abs(fract(vPos.x/13.) - .5)*9.)/11.);
     float arrow = smoothstep(0.,.07,q)*smoothstep(.46,.38,q);
     col = mix(col, vec3(2.1,.13,.04), away*(.42 + .46*arrow));
-    float hatch = smoothstep(.40,.52,abs(fract((vPos.x + vPos.z)/7.) - .5)*1.35);
-    col = mix(col, vec3(.95), hatch*flow.b*wet*(1.-away)*.34);
   }
   lookc = tone(col);
   }

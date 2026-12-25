@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { features, textbook, period, Reader, CHANNELS } from "../web/js/read.js";
-import { unpack, readFilm, score } from "../web/js/tower.js";
+import { unpack, readFilm, score, TALL, WIDE } from "../web/js/tower.js";
 import { quote } from "../tools/quote.mjs";
 const file = (p) => fs.readFileSync(new URL(p, import.meta.url)),
   json = (p) => JSON.parse(file(p));
@@ -30,7 +30,7 @@ test("the browser reads the real video from Duck and scores what PyTorch scored"
   const r = await Reader.load(file("../web/net.wasm"), buf(file("../web/data/net.bin")), json("../web/data/net.json")),
     live = json("../web/data/duck/live.json");
   const film = await unpack(new Blob([file("../web/data/duck/video3.bin")]).stream());
-  assert.ok(Math.abs(score(readFilm(film, r), live.points) - live.alone[3]) < 0.001);
+  assert.ok(Math.abs(score(readFilm(film, r).depth, live.points) - live.alone[3]) < 0.001);
 });
 test("the formula on the page recovers depth from a clean wave", () => {
   // one wave, sampled as the camera would, moving at the speed Airy theory gives for 3 m of water
@@ -61,4 +61,20 @@ test("the page's scores for the real seabeds add up", () => {
   assert.equal(scores.duck.points + scores.sandmotor.points + scores.pipeline.points, scores.all.points);
   const middle = list.map((r) => r[2]).sort((a, b) => a - b);
   assert.ok(Math.abs((middle[146] + middle[147]) / 2 - scores.all.typical) < 0.002);
+});
+test("a clip without waves coming in gets no answer", async () => {
+  const r = await Reader.load(file("../web/net.wasm"), buf(file("../web/data/net.bin")), json("../web/data/net.json")),
+    film = await unpack(new Blob([file("../web/data/duck/video0.bin")]).stream()),
+    [tall, wide, frames] = [44, 40, 256],
+    flat = new Uint8Array(tall * wide * frames),
+    back = new Uint8Array(flat.length);
+  for (let t = 0; t < frames; t++)
+    for (let i = 0; i < tall; i++)
+      for (let j = 0; j < wide; j++)
+        back[((frames - 1 - t) * tall + i) * wide + j] = flat[(t * tall + i) * wide + j] = film[(t * TALL + 44 + i) * WIDE + 60 + j];
+  let seed = 7;
+  const rolling = (f) => readFilm(f, r, tall, wide, frames).rolling;
+  assert.ok(rolling(flat) > 0.2);
+  assert.ok(rolling(back) < -0.2); // the same waves, going out
+  assert.ok(Math.abs(rolling(flat.map(() => 90 + ((seed = Math.imul(seed, 1664525) + 1013904223) >>> 25)))) < 0.05);
 });

@@ -15,11 +15,15 @@ let last = Promise.resolve();
 onmessage = ({ data: k }) =>
   (last = last.then(async () => {
     try {
+      if (k.film) { // somebody's own film, already laid flat
+        const { depth, rolling } = readFilm(k.film, await reader, k.tall, k.wide, k.frames);
+        return postMessage({ depth, rolling }, [depth.buffer]);
+      }
       const film = await unpack((await get(`data/duck/video${k}.bin`)).body);
       postMessage({ k, film });
       const net = await reader,
         t = performance.now(),
-        depth = readFilm(film, net);
+        { depth } = readFilm(film, net);
       postMessage({ k, depth, ms: performance.now() - t }, [depth.buffer]);
     } catch (e) {
       postMessage({ k, error: String(e) });

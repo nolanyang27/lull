@@ -161,9 +161,16 @@ header {
   padding: 5px 11px 6px;
   border-radius: 6px;
 }
-.tag.flags {
-  background: var(--yellow);
-  color: var(--ink);
+#hold {
+  position: absolute;
+  z-index: 1;
+  inset: 45% 12% auto;
+  text-align: center;
+  font-size: 19px;
+  display: none;
+}
+.waiting.flat #hold {
+  display: block;
 }
 #rail {
   position: absolute;
@@ -448,6 +455,81 @@ article ul {
 .duck figcaption {
   font-size: 14.5px;
   margin-top: 7px;
+}
+.key {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14.5px;
+  margin: 18px 0 0;
+}
+.key i {
+  width: min(320px, 50vw);
+  height: 12px;
+  border-radius: 3px;
+}
+.drop canvas {
+  width: 100%;
+  height: auto;
+  max-height: 78svh;
+  object-fit: contain;
+  display: block;
+  background: var(--tank);
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+.bench {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  gap: clamp(28px, 5vw, 72px);
+  margin: 26px 0 22px;
+}
+.bench > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 20px;
+  align-items: end;
+  align-content: start;
+}
+.bench label:not(.go) {
+  display: grid;
+  gap: 5px;
+  font-size: 14.5px;
+}
+.bench input[type="number"] {
+  width: 92px;
+  font: inherit;
+  font-size: 18px;
+  padding: 8px 10px;
+  border: 1.5px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ink);
+}
+.bench input[type="file"] {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+.bench .go:focus-within {
+  outline: 3px solid var(--yellow);
+  outline-offset: 2px;
+}
+#yours-now {
+  font-size: clamp(19px, 1.6vw, 23px);
+  line-height: 1.35;
+  min-height: 5.4em;
+}
+.caveat {
+  border-left: 4px solid var(--yellow);
+  padding: 2px 0 2px 18px;
+  margin-top: 36px;
+}
+.tally {
+  font-size: clamp(19px, 1.6vw, 23px);
+  line-height: 1.45;
+  margin-top: 40px;
 }
 .reading {
   display: grid;
@@ -860,6 +942,9 @@ body:not(.real) .theirs {
   font-size: clamp(30px, 3.2vw, 46px);
   margin-bottom: 16px;
 }
+#notes {
+  margin-top: 22px;
+}
 #notes ul {
   margin-top: 14px;
   font-size: 15.5px;
@@ -920,6 +1005,7 @@ body:not(.real) .theirs {
   }
   .two,
   .duck,
+  .bench,
   .reading,
   #replay,
   .board,

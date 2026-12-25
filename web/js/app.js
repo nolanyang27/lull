@@ -97,55 +97,43 @@ function arrive(r) {
   compare();
   setTimeout(() => read && scenes.network.prepare(read), 300);
 }
-// ---- the lifeguard's view: where Lull reads the strongest current out to sea, and the least ----
-const tags = [];
-/** Works out from the reading alone what to paint, and where to plant the flags. */
-function plan() {
-  const { um, depth } = read,
-    wrap = (j) => ((j % COLS) + COLS) % COLS,
-    out = (i, j) => {
-      if (depth[i * COLS + wrap(j)] < 0.5) return 0;
-      let s = 0;
-      for (let a = -2; a <= 2; a++) for (let b = -1; b <= 1; b++) s -= um[Math.min(ROWS - 1, i + a) * COLS + wrap(j + b)] / 15;
-      return s;
-    };
+// ---- the lifeguard's view: where Lull reads the strongest current out to sea ----
+let ripAt = null;
+/** The strongest outflow in a map of the current, averaged over 25 by 30 m, in water deeper than half a meter. */
+function strongest(um, depth) {
+  const wrap = (j) => ((j % COLS) + COLS) % COLS;
   let rip = { v: 0 };
-  const worst = new Float32Array(COLS);
   for (let j = 0; j < COLS; j++)
     for (let i = 54; i < ROWS - 3; i++) {
-      const v = out(i, j);
-      if (i > 62) worst[j] = Math.max(worst[j], v); // within 130 m of the waterline
+      if (depth[i * COLS + j] < 0.5) continue;
+      let v = 0;
+      for (let a = -2; a <= 2; a++) for (let b = -1; b <= 1; b++) v -= um[(i + a) * COLS + wrap(j + b)] / 15;
       if (v > rip.v) rip = { v, i, j };
     }
-  // the 50 m of shore with the weakest outflow, among those in view
-  let quiet = { v: Infinity };
-  for (let j = 17; j <= 23; j++) {
-    let v = 0;
-    for (let b = -2; b <= 2; b++) v = Math.max(v, worst[j + b]);
-    if (v < quiet.v - 0.005) quiet = { v, j };
-  }
-  world.plant([quiet.j * 10 - 14, quiet.j * 10 + 14]);
-  const at = (i, j) => new THREE.Vector3(j * 10 - WIDTH / 2, 2, i * 5 - SHORE),
-    side = rip.j * 10 - WIDTH / 2;
-  tags.length = 0;
-  tags.push([$("#tag-flags"), at(ROWS - 6, quiet.j).setY(13)]);
-  if (rip.v >= 0.15) tags.push([$("#tag-rip"), at(rip.i, rip.j)]);
-  $("#tag-rip").textContent = `Rip, ${rip.v.toFixed(1)} m a second`;
-  $("#guard-now").innerHTML =
-    rip.v < 0.15
-      ? `On this beach it reads no rip right now.`
-      : `Right now it reads the strongest one ${Math.abs(side) < 15 ? "straight ahead" : `${Math.round(Math.abs(side) / 10) * 10} m to the ${side < 0 ? "left" : "right"}`}, leaving at <b>${rip.v.toFixed(1)} m a second</b>.`;
+  return rip;
 }
-/** Keeps the two labels over the things they name. */
+/** Works out from the reading alone what to say, and where the red flags go. */
+function plan() {
+  const rip = strongest(read.um, read.depth),
+    there = strongest(read.flow, read.real),
+    side = rip.j * 10 - WIDTH / 2,
+    seen = rip.v >= 0.15;
+  world.plant(seen ? [rip.j * 10 - 16, rip.j * 10 + 16] : null);
+  ripAt = seen ? new THREE.Vector3(side, 2, rip.i * 5 - SHORE) : null;
+  $("#tag-rip").textContent = `Rip, ${rip.v.toFixed(1)} m a second`;
+  $("#guard-now").innerHTML = seen
+    ? `In this two-minute film the strongest is ${Math.abs(side) < 15 ? "straight ahead" : `${Math.round(Math.abs(side) / 10) * 10} m to the ${side < 0 ? "left" : "right"}`}, and Lull reads it at <b>${rip.v.toFixed(1)} m a second</b>. In the simulation itself, the strongest outflow is ${there.v.toFixed(1)}.`
+    : `In this two-minute film Lull reads no rip. In the simulation itself, the strongest outflow is ${there.v.toFixed(1)} m a second.`;
+}
+/** Keeps the label over the rip. */
 function label() {
-  const on = world.u.uMark.value > 0.6;
-  for (const t of [$("#tag-rip"), $("#tag-flags")]) t.hidden = !on || !tags.some(([e]) => e === t);
+  const e = $("#tag-rip"),
+    on = world.u.uMark.value > 0.6 && !!ripAt;
+  e.hidden = !on;
   if (!on) return;
-  for (const [e, p] of tags) {
-    const q = p.clone().project(world.camera),
-      half = e.offsetWidth / 2 + 8;
-    e.style.transform = `translate(-50%, -100%) translate(${clamp(((q.x + 1) / 2) * W, half, W - half).toFixed(1)}px, ${(((1 - q.y) / 2) * H).toFixed(1)}px)`;
-  }
+  const q = ripAt.clone().project(world.camera),
+    half = e.offsetWidth / 2 + 8;
+  e.style.transform = `translate(-50%, -100%) translate(${clamp(((q.x + 1) / 2) * W, half, W - half).toFixed(1)}px, ${(((1 - q.y) / 2) * H).toFixed(1)}px)`;
 }
 const fastest = () => latest.um.reduce((m, u) => Math.min(m, u), 0);
 function forget() {
@@ -153,10 +141,17 @@ function forget() {
   world.setGuess(null);
   waiting = true;
   stage.classList.add("waiting");
+  ripAt = null;
+  $("#guard-now").textContent = "Lull is reading this beach now.";
   for (const q of ["#net-error", "#formula-error", "#formula-again", "#blend-error", "#blend-again", "[data-mine]"]) $(q).textContent = "–";
 }
 
 // ---- moving to another beach ----
+const load = async (f) => {
+  const r = await fetch(f);
+  if (!r.ok) throw new Error(f);
+  return r.arrayBuffer();
+};
 /** The water clears, the sand reshapes itself, and the new sea comes in over it. */
 async function go(id) {
   if (id === place) return;
@@ -172,11 +167,18 @@ async function go(id) {
   leaving = true;
   early = null;
   beach.channels[0].y = $("#gap").value = 235;
+  let sand;
+  try {
+    sand = id === "practice" ? makeBeach(beach) : Float32Array.from(new Int16Array(await load(`data/${id}/bed.bin`)), (v) => v / 1000);
+    await Promise.all(["start.bin", "start.json", "clip.bin"].map((f) => load(`data/${id === "practice" ? "" : id + "/"}${f}`)));
+  } catch {
+    if (mine !== visit) return;
+    place = "";
+    await go("practice");
+    return tell(`${p.name} didn’t load. Check the connection and pick it again.`);
+  }
+  if (mine !== visit) return;
   worker.postMessage({ place: id, sea: p.sea, visit });
-  const sand =
-    id === "practice"
-      ? makeBeach(beach)
-      : Float32Array.from(new Int16Array(await (await fetch(`data/${id}/bed.bin`)).arrayBuffer()), (v) => v / 1000);
   if (mine !== visit) return;
   await new Promise((f) => setTimeout(f, still || world.glass > 0.9 ? 0 : 500));
   if (mine !== visit) return;
@@ -365,7 +367,7 @@ document.addEventListener("visibilitychange", where);
 const V = (...a) => new THREE.Vector3(...a);
 const GLASS = [V(-222, 262, 236), V(-6, -78, -112), 1],
   SHORE_VIEW = [V(8, 62, 92), V(4, 0, -52), 0],
-  TOWER = [V(0, 92, 132), V(0, 0, -62), 0],
+  TOWER = [V(0, 100, 146), V(0, 0, -62), 0],
   shots = { swim: SHORE_VIEW, lull: GLASS, answer: GLASS, sea: SHORE_VIEW, guard: TOWER };
 /** Straight down from high enough that the sea lines up with the film as the drawing shows it. */
 function above() {
@@ -505,5 +507,5 @@ for (const e of document.querySelectorAll("[data-n]"))
   e.textContent = AS[e.dataset.as || "plain"](e.dataset.n.split(".").reduce((o, k) => o[k], numbers));
 $("#between").textContent = numbers.sim.clips - numbers.sim.rips - numbers.sim.calms;
 $("#gapcm").textContent = cm(numbers.duck.lull.mae - numbers.duck.cbathy.mae);
-for (const [id, file] of [["learn", "learn"], ["real", "wall"], ["moves", "years"], ["proof", "results"]])
+for (const [id, file] of [["learn", "learn"], ["real", "wall"], ["moves", "years"], ["proof", "results"], ["yours", "yours"]])
   new IntersectionObserver(([e], o) => e.isIntersecting && (o.disconnect(), import(`./${file}.js`)), { rootMargin: "1200px" }).observe($(`#${id}`));

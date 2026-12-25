@@ -49,6 +49,14 @@ function line(t) {
   c.clearRect(0, 0, w, h);
   c.fillStyle = "rgb(10 38 48 / .16)";
   c.fillRect(0, Y(0), w, 1.5);
+  c.font = "14px Bricolage, sans-serif";
+  c.fillStyle = "#41606a";
+  c.fillText(`${Math.round(g.error[0] * 100)} cm off`, 6, Y(g.error[0]) - 12);
+  c.textAlign = "right";
+  c.fillText(`${Math.round(g.error[last] * 100)} cm`, w - 6, Y(g.error[last]) - 12);
+  c.textAlign = "left";
+  c.fillText("start", 6, h - 5);
+  c.fillText("0", w - 12, Y(0) - 5);
   c.beginPath();
   g.error.forEach((v, k) => c.lineTo(X(k), Y(v)));
   c.strokeStyle = "rgb(10 38 48 / .25)";

@@ -328,20 +328,12 @@ export class World {
     this.swimmer = { all, g, ring, path, n: 0, at: null, tile: 0, beat: 0 };
     this.drop(null);
   }
-  /** Two red and yellow flags for the lifeguard's view, drawn larger than real ones. */
+  /** Two red flags for the lifeguard's view, drawn larger than real ones. */
   makeFlags() {
     const all = (this.flags = new THREE.Group());
     for (let k = 0; k < 2; k++) {
-      const cloth = new THREE.PlaneGeometry(4.6, 3, 12, 2),
-        tint = [];
-      const a = cloth.toNonIndexed().attributes.position;
-      for (let n = 0; n < a.count; n += 3) {
-        const up = (a.getY(n) + a.getY(n + 1) + a.getY(n + 2)) / 3 > 0;
-        for (let q = 0; q < 3; q++) tint.push(...(up ? [0.86, 0.16, 0.08] : [1, 0.79, 0.24]));
-      }
-      const g = cloth.toNonIndexed();
-      g.setAttribute("color", new THREE.Float32BufferAttribute(tint, 3));
-      const flag = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })),
+      const g = new THREE.PlaneGeometry(4.6, 3, 12, 2),
+        flag = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xe0301a, side: THREE.DoubleSide })),
         pole = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 8, 8), new THREE.MeshBasicMaterial({ color: 0xe9e2d4 })),
         one = new THREE.Group();
       flag.position.set(2.4, 6.3, 0);
@@ -355,15 +347,18 @@ export class World {
   }
   /** Plants the flags at the edge of the water, at two distances along the beach. */
   plant(ys) {
+    this.staked = !!ys;
+    if (!ys) return;
     this.flags.children.forEach((f, k) => {
       const j = ((Math.round(ys[k] / DX) % M) + M) % M;
       let i = N - 1;
-      while (i > 0 && this.bed[i * M + j] < -0.45) i--;
+      while (i > 0 && this.bed[i * M + j] < 0.05) i--;
+      i = Math.min(N - 1, i + 2); // the first dry sand above the water
       f.position.set(j * DX - WIDTH / 2, -this.bed[i * M + j] - 0.3, i * DX - SHORE);
     });
   }
   wave(t) {
-    this.flags.visible = this.u.uMark.value > 0.02;
+    this.flags.visible = this.staked && this.u.uMark.value > 0.02;
     if (!this.flags.visible) return;
     this.flags.children.forEach((f, k) => {
       const { geometry, userData } = f.children[1],
@@ -521,7 +516,6 @@ export class World {
           const at = (f) => (f[p + q] * (1 - v) + f[p + s] * v) * (1 - u) + (f[p + 40 + q] * (1 - v) + f[p + 40 + s] * v) * u;
           a[c * 4] = half((vm[c] = at(r.vm)));
           a[c * 4 + 1] = half((um[c] = at(r.um)));
-          a[c * 4 + 2] = half(Math.min(1, Math.max(0, (at(r.spread) - 0.3) / 0.25)));
         }
       this.flow = { um, vm };
     }

@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lull: reading the seabed from the waves</title>
 <meta property="og:title" content="Lull: reading the seabed from the waves">
-<meta property="og:description" content="Two minutes of sea video go in. The shape of the sand and the rips come out. Watch every step of the algorithm run live.">
+<meta property="og:description" content="Two minutes of sea video go in. The shape of the sand and the rips come out. Watch the algorithm work, step by step.">
 <meta property="og:image" content="https://lull-rips.vercel.app/preview.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="description" content="How Lull works out the depth of the water and finds rips from video of the waves, with every step running live.">
+<meta name="description" content="How Lull works out the depth of the water and finds rips from video of the waves, step by step.">
 <meta name="theme-color" content="#04080a">
 <link rel="icon" href="icon.svg">
 <link rel="preload" href="fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
@@ -28,7 +28,7 @@
     <canvas id="ink" role="img" aria-label="The current step of the algorithm, drawn from live data"></canvas>
     <nav id="rail" aria-label="Steps"><a href="#sea-step">Sea</a><a href="#film">Film</a><a href="#waves">Waves</a><a href="#timing-step">Timing</a><a href="#network">Network</a><a href="#answer">Answer</a><a href="#guard">Lifeguard</a></nav>
     <p class="tag" id="tag-rip" hidden></p>
-    <p class="tag flags" id="tag-flags" hidden>Least outflow</p>
+    <p id="hold" data-score></p>
     <div id="maps">
       <figure><canvas id="m-film" width="40" height="82"></canvas><figcaption>In: video of the waves</figcaption></figure>
       <figure><canvas id="m-net" width="160" height="328"></canvas><figcaption>Out: depth, and rips in red</figcaption></figure>
@@ -48,14 +48,14 @@
 
     <section id="lull" data-step="lull">
       <h2>Lull reads the seabed from the waves.</h2>
-      <p class="lead"><span id="cause">The calm strip is a gap in the sandbar, where the water runs back out to sea.</span> That’s a rip current. Most people on the beach would never notice it. Lull finds it from two minutes of video.</p>
+      <p class="lead"><span id="cause">The calm strip is a gap in the sandbar, where the water runs back out to sea.</span> That’s a rip current. Most people on the beach would never notice it. Here Lull finds it from two minutes of simulated video.</p>
       <p>The brown sand is the true seabed. The <mark>yellow net</mark> is where Lull thinks it is, and the red streaks are the rips it reads. <span data-score role="status">Reading the waves…</span></p>
       <dl class="trio">
         <div><dt data-mine>–</dt><dd>average depth error on the beach you’re looking at</dd></div>
         <div><dt data-n="real.all.error" data-as="cm"></dt><dd>across <span data-n="real.all.seabeds"></span> pieces of real, surveyed seabed under simulated waves</dd></div>
         <div><dt data-n="duck.lull.mae" data-as="cm"></dt><dd>from 17 minutes of real video of a real beach, next to <span data-n="duck.cbathy.mae" data-as="cm"></span> for the standard method</dd></div>
       </dl>
-      <p>Other tools look for the rip itself. Lull goes after the cause: it maps the sand that makes the rip.</p>
+      <p>Most tools for spotting rips look for the rip. Lull also maps the sand underneath, which is what makes one.</p>
       <p class="row"><a class="go" href="#sea-step">See how it works</a> <a class="go plain" href="#proof">Skip to the real video</a></p>
     </section>
 
@@ -120,7 +120,7 @@
       <h2>6. Check the answer</h2>
       <p class="lead">The sand under this water is known, so we can lift the water off and look.</p>
       <p>The formula alone was off by <b id="formula-again">–</b>, or <b id="blend-again">–</b> with neighbors averaged. The network, on the same video, is off by <b id="net-error">–</b>.</p>
-      <div class="pick"><h3>Now put it over real sand</h3><div class="places"></div><p class="about" id="about"></p></div>
+      <div class="pick"><h3>Now put it over a real seabed</h3><div class="places"></div><p class="about" id="about"></p></div>
       <label class="dial" id="dial">Move the gap in the sandbar <input id="gap" type="range" min="70" max="330" value="235"></label>
       <p role="status" id="wait" data-score hidden></p>
       <p class="fine"><span class="ours">Moving the gap takes 20 to 30 seconds, because the water has to settle and be filmed again. </span>Depths in the 3D view are stretched six times.</p>
@@ -129,16 +129,24 @@
     <section id="guard" data-step="guard">
       <h2>What a lifeguard could see</h2>
       <p class="lead">Nobody on a beach wants a depth map. So here’s the same reading, painted on the water from the lifeguard’s chair.</p>
-      <p>Red is where Lull reads water running out to sea. <span id="guard-now" role="status"></span></p>
-      <p>Hatching marks the places Lull isn’t sure about. The flags stand on the 50 m of shore in view where it reads the least outflow. Change the beach and they move.</p>
-      <div class="places few"></div>
-      <p class="fine">This is a mock-up, and no lifeguard has used it. Where the flags really go is a lifeguard’s call: Lull can’t tell anyone a beach is safe.</p>
+      <p>Red is where Lull reads water running out to sea, and the red flags stand on the shore in front of the strongest. <span id="guard-now" role="status"></span></p>
+      <p><b>Water without red isn’t safe water.</b> Lull can miss a rip, and its reading of currents has only been checked in simulation.</p>
+      <div class="places"></div>
+      <p class="fine">This view is a mock-up, and no lifeguard has used it.</p>
       <p><a class="go" href="#proof">Now try it on real video</a></p>
     </section>
   </div>
 </main>
 
 <div class="page">
+  <article id="why">
+    <h2>Why the shape of the sand matters</h2>
+    <div class="two">
+      <p class="intro">Waves push water over a sandbar, and it runs back out through the gaps. That’s a rip current. <a href="https://nhess.copernicus.org/articles/19/389/2019/">One estimate</a> puts the deaths in the United States at more than 100 a year.</p>
+      <p>Most people can’t see one. On a New Zealand beach, <a href="https://nhess.copernicus.org/articles/21/115/2021/">22% of 132 people</a> could find the rip in front of them. In Texas, <a href="https://doi.org/10.1007/s11069-014-1061-3">13% of 392</a> picked the most dangerous photo and pointed to the rip in it. A camera on a pole, reading the sand every few minutes, could show a lifeguard where the gaps are today, if it holds up on real rips. That’s the next thing to test.</p>
+    </div>
+  </article>
+
   <article id="proof">
     <h2>Now with real video</h2>
     <p class="intro">On 16 November 2015, cameras on a tower at Duck, North Carolina filmed the waves for 17 minutes. That same day the US Army Corps of Engineers measured the seabed. This is their film, and your browser is reading it now.</p>
@@ -148,10 +156,11 @@
       <figure><canvas data-strip="lull" role="img" aria-label="The seabed as Lull reads it"></canvas><figcaption>The seabed Lull reads from it, live</figcaption></figure>
       <figure><canvas data-strip="survey" role="img" aria-label="The seabed as surveyed"></canvas><figcaption>The seabed the survey measured</figcaption></figure>
     </div>
+    <p class="key"><span>0 m</span><i></i><span>7 m deep</span></p>
     <div class="reading">
       <div>
         <p id="tower-now" role="status"></p>
-        <p><button class="go" id="more" type="button">Read the other 13 minutes</button></p>
+        <p><button class="go" id="more" type="button">Read all 17 minutes</button></p>
         <p class="fine">The film comes in four pieces. Lull reads each one twice, once as it is and once mirrored, and averages everything it has. With only two minutes, read once, it’s off by 26 to 41 cm, depending on which two.</p>
       </div>
       <figure><canvas id="ladder" role="img" aria-label="Lull’s average error as the film goes on"></canvas><figcaption>Average depth error in centimeters as the film goes on. The dashed line is the standard method, at <span data-n="duck.cbathy.mae" data-as="cm"></span>.</figcaption></figure>
@@ -160,16 +169,35 @@
       <label>Slide along the beach <input id="along" type="range" min="0" max="100" value="20"></label></figure>
     <dl id="scores">
       <div><dt data-n="duck.lull.mae" data-as="cm"></dt><dd>on average over the whole film, from a network that has only ever trained on made-up beaches. A guess with no video is off by <span data-n="duck.no video.mae" data-as="cm"></span>.</dd></div>
-      <div><dt data-n="duck.lull.shallow" data-as="cm"></dt><dd>in water from half a meter to 2 m deep, where people stand, at <span data-n="duck.shallow.points"></span> of the <span data-n="duck.points"></span> points. The standard method is off by <span data-n="duck.cbathy.shallow" data-as="cm"></span> there.</dd></div>
+      <div><dt data-n="duck.lull.shallow" data-as="cm"></dt><dd>in water from half a meter to 2 m deep, where people wade and swim, at <span data-n="duck.shallow.points"></span> of the <span data-n="duck.points"></span> points. The standard method is off by <span data-n="duck.cbathy.shallow" data-as="cm"></span> there.</dd></div>
       <div><dt data-n="duck.cbathy.mae" data-as="cm"></dt><dd>for that method overall. It’s called <a href="https://doi.org/10.1002/jgrc.20199">cBathy</a>, and it fits the wave physics directly. Lull comes within <span id="gapcm"></span> of it.</dd></div>
     </dl>
+    <p class="caveat"><b>It isn’t always this good.</b> On a second recording, two days after the survey, Lull was off by <span data-n="duck.two days later.mae" data-as="cm"></span>, and a guess with no video by <span data-n="duck.two days later, no video.mae" data-as="cm"></span>. The first isn’t a blind test either: early scores on it helped us make the simulated waves and cameras more realistic.</p>
+  </article>
+
+  <article id="yours">
+    <h2>Try it on your own beach</h2>
+    <p class="intro">Got two minutes of surf from a camera that holds still, like one on a pier or a balcony? Mark a rectangle of sea, say how big it is, and Lull reads the sand under it. The clip stays on your computer.</p>
+    <div class="drop"><canvas width="1280" height="364" role="img" aria-label="The clip, with a rectangle marked on the sea"></canvas></div>
+    <p class="key"><span>0 m</span><i></i><span>7 m deep</span></p>
+    <div class="bench">
+      <p id="yours-now" role="status"></p>
+      <div>
+        <label>Out to sea <span><input id="out" type="number" min="160" max="480" step="20" value="220" inputmode="numeric"> m</span></label>
+        <label>Along the beach <span><input id="along-it" type="number" min="160" max="800" step="40" value="400" inputmode="numeric"> m</span></label>
+        <button class="go" id="read-it" type="button" disabled>Read the seabed</button>
+        <label class="go plain">Open a video <input id="file" type="file" accept="video/*"></label>
+        <button class="go plain" id="sample" type="button">Back to the sample</button>
+      </div>
+    </div>
+    <p class="fine">This part is an experiment. Use a map app to measure the rectangle. If you get its size out to sea 10% wrong, the depths come out nearly 20% wrong. We’ve only checked it on Duck: over eight two-minute stretches of that rectangle it was off by between 21 and 53 cm, and 29 on average. If Lull can’t find waves coming in, it says so and gives no depth.</p>
   </article>
 </div>
 
 <div class="dark">
   <article id="real">
     <h2>Then it met <span data-n="real.all.seabeds"></span> pieces of real seabed</h2>
-    <p class="intro">Survey crews have mapped the sand off Duck, the Dutch Sand Motor and Hawaii’s Banzai Pipeline. We cut <span data-n="real.all.surveys"></span> of their surveys into beaches of 400 m, ran our waves over every one, filmed them, and let Lull read the film.</p>
+    <p class="intro">Survey crews have mapped the seabed off Duck, the Dutch Sand Motor and Hawaii’s Banzai Pipeline. We cut <span data-n="real.all.surveys"></span> of their surveys into beaches of 400 m, ran our waves over every one, filmed them, and let Lull read the film.</p>
     <dl class="big">
       <div><dt data-n="real.all.error" data-as="cm"></dt><dd>average depth error over all of them. With no video, a guess from the waterline is off by <span data-n="real.all.no_video" data-as="cm"></span>.</dd></div>
       <div><dt data-n="real.all.points"></dt><dd>depths compared, one for every 5 by 10 m of sea</dd></div>
@@ -220,14 +248,14 @@
     <p class="intro">Hardly any seabeds have been measured and filmed at the same time. So we invented some, with random sand, waves and gaps, and filmed them all. The network guesses, gets scored, adjusts, and goes again. Here it is learning, tested on three real seabeds it never trained on.</p>
     <div id="replay">
       <div class="trios">
-        <div class="pair"><p>Duck</p><figure><canvas id="truth-0"></canvas><figcaption>Real sand</figcaption></figure><figure><canvas id="guess-0"></canvas><figcaption>Its reading</figcaption></figure></div>
-        <div class="pair"><p>Sand Motor</p><figure><canvas id="truth-1"></canvas><figcaption>Real sand</figcaption></figure><figure><canvas id="guess-1"></canvas><figcaption>Its reading</figcaption></figure></div>
-        <div class="pair"><p>Pipeline</p><figure><canvas id="truth-2"></canvas><figcaption>Real sand</figcaption></figure><figure><canvas id="guess-2"></canvas><figcaption>Its reading</figcaption></figure></div>
+        <div class="pair"><p>Duck</p><figure><canvas id="truth-0"></canvas><figcaption>Real seabed</figcaption></figure><figure><canvas id="guess-0"></canvas><figcaption>Its reading</figcaption></figure></div>
+        <div class="pair"><p>Sand Motor</p><figure><canvas id="truth-1"></canvas><figcaption>Real seabed</figcaption></figure><figure><canvas id="guess-1"></canvas><figcaption>Its reading</figcaption></figure></div>
+        <div class="pair"><p>Pipeline</p><figure><canvas id="truth-2"></canvas><figcaption>Real seabed</figcaption></figure><figure><canvas id="guess-2"></canvas><figcaption>Its reading</figcaption></figure></div>
       </div>
       <div class="lesson">
         <p id="learn-now" aria-live="off"></p>
         <canvas id="curve" role="img" aria-label="The network’s error falling as it trains"></canvas>
-        <p class="fine">That’s its average on simulated beaches kept back for checking. We recorded this short run for the page. The network you’ve been using trained several times longer.</p>
+        <p class="fine">That’s its average on simulated beaches kept back for checking. It gets worse before it gets better. We recorded this short run for the page. The network you’ve been using trained several times longer.</p>
         <label>Replay the training <input id="lesson" type="range" min="0" max="18" step="0.05" value="0"></label>
         <details class="fold"><summary>See the score it learns from</summary>
           <figure class="code" data-file="sim/train.py" data-from="err = (o[:, 0] - t).abs()" data-lines="2" data-key="nll ="><pre><code><span>err = (o[:, 0] - t).abs()</span><mark><span>nll = (err * torch.exp(-lv) + lv)[wet].mean()</span></mark></code></pre><figcaption><a href="https://github.com/nolanyang27/lull/blob/main/sim/train.py#L87-L88">sim/train.py, line 87</a></figcaption></figure>
@@ -236,19 +264,7 @@
       </div>
     </div>
     <figure id="cloth"><img src="data/training.webp" loading="lazy" width="1808" height="560" alt="A cloth of tiny seabed maps, one for each training beach"><figcaption>All <span data-n="sim.trainbeaches"></span> training beaches. Each patch is a whole seabed, 320 m wide, with dry sand at the bottom.</figcaption></figure>
-    <dl id="simscores">
-      <div><dt data-n="sim.mae" data-as="cm"></dt><dd>average depth error on <span data-n="sim.beaches"></span> new simulated beaches. Guessing from the waterline, with no video, gives <span data-n="sim.no video" data-as="cm"></span>.</dd></div>
-      <div><dt data-n="sim.found" data-as="pc"></dt><dd>of <span data-n="sim.rips"></span> clips with a rip were flagged, along with <span data-n="sim.false" data-as="pc"></span> of the <span data-n="sim.calms"></span> calm ones. The clips in between aren’t counted.</dd></div>
-      <div><dt data-n="sim.median_miss" data-as="m"></dt><dd>from the strongest point of the rip to where Lull put it, in the middle case.</dd></div>
-    </dl>
-  </article>
-
-  <article id="why">
-    <h2>Why the shape of the sand matters</h2>
-    <div class="two">
-      <p class="intro">Waves push water over a sandbar, and it runs back out through the gaps. That’s a rip current. <a href="https://nhess.copernicus.org/articles/19/389/2019/">One estimate</a> puts the deaths in the United States at more than 100 a year.</p>
-      <p>Most people can’t see one. On a New Zealand beach, <a href="https://nhess.copernicus.org/articles/21/115/2021/">22% of 132 people</a> could find the rip in front of them. In Texas, <a href="https://doi.org/10.1007/s11069-014-1061-3">13% of 392</a> picked the most dangerous photo and pointed to the rip in it. A camera on a pole, reading the sand every few minutes, could show a lifeguard where the gaps are today.</p>
-    </div>
+    <p class="tally">On <span data-n="sim.beaches"></span> new simulated beaches its depth is off by <b data-n="sim.mae" data-as="cm"></b> on average, against <span data-n="sim.no video" data-as="cm"></span> for a guess with no video. It flagged <b data-n="sim.found" data-as="pc"></b> of the <span data-n="sim.rips"></span> clips with a rip and <span data-n="sim.false" data-as="pc"></span> of the <span data-n="sim.calms"></span> calm ones, leaving out the clips in between. Half of the rips were placed within <b data-n="sim.median_miss" data-as="m"></b>, and <span data-n="sim.within30" data-as="pc"></span> within 30 m.</p>
   </article>
 
   <article id="limits">
@@ -256,14 +272,14 @@
     <p>Lull can’t tell you a beach is safe. Swim near a lifeguard, and <a href="https://www.weather.gov/safety/dangerous-currents">if a rip takes you</a>, float, wave and shout, and swim along the beach to leave the current if you can.</p>
     <details class="fold" id="notes"><summary>How each number was measured, and what hasn’t been tested</summary>
       <ul>
-        <li><b>Real sand, simulated sea.</b> The three beaches and the <span data-n="real.all.seabeds"></span> maps use real surveys, but the waves, film and currents over them are simulated. The three you can visit were picked by hand for a clear current that Lull also reads, so they show it at its better end. The wall shows 294 pieces nobody picked. The Duck video is the only real footage. That result isn’t a blind test: early scores there helped us make the pretend cameras and waves more realistic, though the network never trained on it.</li>
+        <li><b>Real sand, simulated sea.</b> The three beaches and the <span data-n="real.all.seabeds"></span> maps use real surveys, but the waves, film and currents over them are simulated. The three you can visit were picked by hand for a clear current that Lull also reads, so they show it at its better end. The wall shows all 294 that our script cut out. The Duck video is the only real footage. That result isn’t a blind test: early scores there helped us make the pretend cameras and waves more realistic, though the network never trained on it.</li>
         <li><b>The hard day.</b> On a second recording, two days after the survey, Lull was off by <span data-n="duck.two days later.mae" data-as="cm"></span>, worse than the <span data-n="duck.two days later, no video.mae" data-as="cm"></span> of a guess with no video. The sand may have moved in between, but we can’t show that.</li>
         <li><b>No real rip yet.</b> The filmed beach had no visible rip that day, so currents have only been checked in simulation. There they’re off by <span data-n="sim.current_rmse" data-as="cms"></span> cm a second when a typical current is <span data-n="sim.current_spread" data-as="cms"></span> (root mean squares).</li>
         <li><b>What counts as a rip.</b> Water leaving at 0.3 m a second or faster over about 25 by 30 m. Calm means under 0.15, and Lull flags a clip when it reads 0.15 or more. The <span id="between"></span> clips in between aren’t counted. <span data-n="sim.within30" data-as="pc"></span> of rips were placed within 30 m.</li>
         <li><b>The Duck comparison.</b> <span data-n="duck.points"></span> grid points, without the strip around the research pier, the first half meter of water, and everything beyond 420 m from the sand. Only <span data-n="duck.shallow.points"></span> are in the shallow band. Counting just the <span data-n="duck.shallow.sure"></span> of those that cBathy is sure about, it’s <span data-n="duck.shallow.lull" data-as="cm"></span> against <span data-n="duck.shallow.cbathy" data-as="cm"></span>.</li>
-        <li><b>The survey maps.</b> Each is turned to face the sea, cut to 400 by 440 m, limited to 7.2 m deep and blended at the sides so it can repeat. The Sand Motor surveys come on a 50 m grid, so small bars are smoothed away. One of Duck’s 39 surveys had bad soundings, so 38 were used. Neighboring pieces and dates look alike, so these aren’t <span data-n="real.all.seabeds"></span> independent beaches.</li>
-        <li><b>What runs live.</b> The waves, the camera, all six steps, the reading of the Duck video and the lifeguard view run in your browser. The scores, the wall of maps and the training replay were computed earlier.</li>
-        <li><b>The pictures.</b> Foam in the 3D view is drawn on. Lull’s camera uses the simulation’s own foam. Heights in the cut-open views are stretched. The film each beach starts with was recorded earlier from the same simulation.</li>
+        <li><b>The survey maps.</b> Each is turned to face the sea, cut to 400 by 440 m, limited to 7.2 m deep and blended at the sides so it can repeat. The Sand Motor surveys come on a 50 m grid, so small bars are smoothed away. The script skipped stretches with bad soundings, gaps or a strongly curved shore, which left out one of Duck’s 39 surveys completely. Neighboring pieces and dates look alike, so these aren’t <span data-n="real.all.seabeds"></span> independent beaches.</li>
+        <li><b>What runs live.</b> The waves, all six steps, the reading of the Duck video, the clip you open yourself and the lifeguard view run in your browser. The camera films live after you move the gap. Before that, and on the three real beaches, Lull reads a film we recorded from the same simulation. The scores, the wall of maps and the training replay were computed earlier.</li>
+        <li><b>The pictures.</b> Foam in the 3D view is drawn on. Lull’s camera uses the simulation’s own foam. Heights in the cut-open views are stretched.</li>
         <li><b>What it needs.</b> A fixed camera whose position is known, two minutes of video, and waves big enough to see.</li>
       </ul>
     </details>
@@ -276,7 +292,7 @@
       <li>Sand Motor: 32 surveys as gridded in <a href="https://github.com/openearth/aeolis-models">aeolis-models</a>, GPL-2.0, from <a href="https://data.4tu.nl/datasets/6d825c3a-3b05-42db-8375-12f802904ae5">the surveys of De Zeeuw, De Schipper and De Vries</a></li>
       <li>Banzai Pipeline: seabed grid from <a href="https://github.com/Alerovere/XBeach_BanzaiPipeline">Alessio Rovere’s XBeach model</a>, GPL-3.0, made from <a href="http://www.soest.hawaii.edu/hmrg/multibeam/bathymetry.php">University of Hawaii data</a></li>
       <li>Wave model: <a href="https://doi.org/10.1016/0378-3839(92)90019-Q">Madsen and Sørensen 1992</a>; breaking after <a href="https://doi.org/10.1061/(ASCE)0733-950X(2000)126:1(39)">Kennedy et al. 2000</a>; wet and dry cells after <a href="https://doi.org/10.1137/S1064827503431090">Audusse et al. 2004</a></li>
-      <li>Related work: a tool <a href="https://phys.org/news/2022-12-real-time-rip-current-identification-tool.pdf">from New Zealand</a> spots rips in photos and video with about 90% accuracy, and <a href="https://www.unsw.edu.au/newsroom/news/2026/11/Using-AI-learn-spot-dangerous-rips-beaches">RipEye</a> at UNSW finds them in photographs. Lull looks for the cause instead: the shape of the sand.</li>
+      <li>Related work: a tool <a href="https://phys.org/news/2022-12-real-time-rip-current-identification-tool.pdf">from New Zealand</a> spots rips in photos and video with about 90% accuracy, and <a href="https://www.unsw.edu.au/newsroom/news/2026/11/Using-AI-learn-spot-dangerous-rips-beaches">RipEye</a> at UNSW finds them in photographs. Lull also maps the shape of the sand that causes it.</li>
       <li>Graphics: <a href="https://threejs.org">three.js</a>, MIT. Typeface: <a href="https://github.com/ateliertriay/bricolage">Bricolage Grotesque</a>, OFL</li>
     </ul></details>
   </footer>

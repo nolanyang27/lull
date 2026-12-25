@@ -1,18 +1,13 @@
 // The real beach on video. The film plays, a worker reads it about four minutes at a time, and each reading is averaged
 // with the ones before and scored against the survey made that day.
-import { clamp, smooth } from "./beach.js";
+import { clamp } from "./beach.js";
+import { RAMP, colour } from "./tint.js";
 import { score, TALL, WIDE, LONG } from "./tower.js";
 const $ = (q) => document.querySelector(q),
   still = matchMedia("(prefers-reduced-motion: reduce)").matches,
   json = async (f) => (await fetch(`data/${f}.json`)).json();
 const [{ duck: d }, live] = await Promise.all([json("results"), json("duck/live")]);
-const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
-const colour = (h) =>
-  h < 0
-    ? [122, 92, 62]
-    : h < 2.2
-      ? mix([239, 182, 121], [44, 116, 124], smooth(0, 2.2, h))
-      : mix([44, 116, 124], [7, 27, 40], smooth(2.2, 6.5, h));
+$(".key i").style.background = `linear-gradient(90deg, ${RAMP.map(([d, c]) => `rgb(${c}) ${(d / 7) * 100}%`)})`;
 // the maps show one kilometre of beach: rows 12 to 96 and columns 50 to 150 of Lull's grid
 const TOP = 12,
   LEFT = 50,
@@ -177,7 +172,7 @@ function now(ms) {
     : `<b>${cm(errors[n - 1])}</b> off on average, after ${n === 4 ? "all 17" : MINUTES[n - 1]} minutes of film.${n === 1 && ms ? ` Reading them took your browser ${(ms / 1000).toFixed(1)} seconds.` : ""}`;
   b.disabled = busy || want === 4;
   b.hidden = n === 4;
-  b.textContent = want === 4 ? "Reading…" : "Read the other 13 minutes";
+  b.textContent = want === 4 ? "Reading…" : "Read all 17 minutes";
 }
 $("#more").onclick = () => {
   want = 4;
