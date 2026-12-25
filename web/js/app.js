@@ -332,11 +332,11 @@ const V = (...a) => new THREE.Vector3(...a);
 const shots = {
   // position, target, how much of glass mode; first wide, then tall screens
   hero: [
-    [V(30, 44, 72), V(30, 0, -80), 0],
-    [V(32, 96, 128), V(32, -14, -46), 0],
+    [V(8, 68, 86), V(8, 0, -61), 0],
+    [V(2, 118, 150), V(2, -20, -44), 0],
   ],
   spot: [
-    [V(0, 46, 78), V(0, 0, -78), 0],
+    [V(0, 66, 90), V(0, 0, -61), 0],
     [V(0, 128, 168), V(0, -34, -36), 0],
   ],
   under: [
@@ -520,5 +520,6 @@ window.lull = {
     return run;
   },
   chosen,
+  rip: () => world.project(place(SHORE - 72, strongest()[1])), // for filming the page
 };
 import("./results.js");

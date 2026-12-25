@@ -117,13 +117,13 @@ function gray(rows, cols, v) {
 }
 
 // ---- scenes ----
-const HERO = [V(30, 44, 72), V(30, 0, -80)], UNDER = [V(-205, 170, 165), V(-62, -30, -92)];
+const HERO = [V(8, 68, 86), V(8, 0, -61)], UNDER = [V(-205, 170, 165), V(-62, -30, -92)];
 const scenes = {
   hero: {
     length: 11,
     frame(t) {
       flow(1 / FPS);
-      shot([[0, V(8, 34, 84), V(26, 0, -80), 0], [11, ...HERO, 0]], t);
+      shot([[0, V(-2, 54, 98), V(5, 0, -65), 0], [11, ...HERO, 0]], t);
       sea(t);
       shade(0.6);
       type("Where would\nyou swim?", 96, 800, 168, { a: fade(t, 5.2, 11.5, 0.7) });
@@ -162,14 +162,14 @@ const scenes = {
     },
   },
   facts: {
-    length: 13,
+    length: 12,
     frame(t) {
       flow(1 / FPS);
       shot([[0, V(60, 30, 66), V(20, 0, -70), 0], [13, V(40, 34, 68), V(20, 0, -72), 0]], t);
       sea(t);
       x.fillStyle = "rgb(4 8 10 / .62)";
       x.fillRect(0, 0, W, H);
-      const a = fade(t, 0.4, 6.6), b = fade(t, 6.8, 13.4);
+      const a = fade(t, 0.4, 6), b = fade(t, 6.1, 12.4);
       type("22%", 96, 470, 330, { a });
       type("of 132 people on a New Zealand beach could find\nthe rip in front of them.", 106, 590, 50, { a, weight: 500, gap: 1.3 });
       type("Pitman et al., 2021", 106, 740, 30, { a, weight: 400, color: SOFT });
@@ -179,7 +179,7 @@ const scenes = {
     },
   },
   out: {
-    length: 20,
+    length: 19,
     start() {
       const colors = { in: 0xff4a2e, along: 0xffc93c, drift: 0xffffff };
       const list = crowd(235).map((p) => ({ ...p, color: colors[p.plan] }));
@@ -187,7 +187,7 @@ const scenes = {
     },
     frame(t) {
       const run = smooth(2.5, 4, t);
-      if (people[0].s.t < 300) flow(t < 2.5 ? 0.125 / FPS : (1 + 23 * run) / FPS);
+      if (people[0].s.t < 300) flow(t < 2.5 ? 0.125 / FPS : (1 + 31 * run) / FPS);
       else flow(1 / FPS);
       const T = Math.min(300, people[0].s.t);
       this.done = this.done || {};
@@ -256,7 +256,7 @@ const scenes = {
     },
   },
   school: {
-    length: 17,
+    length: 15,
     async start() {
       const b = new Uint8Array(await (await fetch("beaches.bin")).arrayBuffer());
       this.b = b.subarray(8);
@@ -284,7 +284,7 @@ const scenes = {
     },
   },
   duck: {
-    length: 27,
+    length: 26,
     async start() {
       this.photo = await image(web + "data/duck.jpg");
       const { rows: R, cols: C } = duck, v = (k) => (i, j) => (duck[k][i * C + j] === -9999 ? -1 : duck[k][i * C + j] / 100);
@@ -332,8 +332,8 @@ const scenes = {
       const s = json.duck.score, e = fade(t, 16, 27.5);
       type(`${Math.round(s.lull.mae * 100)} cm`, 1340, 700, 130, { a: e, color: YELLOW });
       type("average error", 1346, 750, 36, { a: e, weight: 500 });
-      type(`Standard method, built for this: ${Math.round(s.cbathy.mae * 100)} cm`, 1346, 830, 28, { a: fade(t, 18, 27.5), weight: 400, color: SOFT });
-      type("Always guessing the average depth: " + Math.round(json.duck.score["guess the mean"] * 100) + " cm", 1346, 872, 28, { a: fade(t, 18, 27.5), weight: 400, color: SOFT });
+      type(`The standard method: ${Math.round(s.cbathy.mae * 100)} cm`, 1346, 830, 28, { a: fade(t, 18, 27.5), weight: 400, color: SOFT });
+      type(`Guessing without the video: ${Math.round(s["no video"].mae * 100)} cm`, 1346, 872, 28, { a: fade(t, 18, 27.5), weight: 400, color: SOFT });
     },
     slice(at, px, py, w, h, a) {
       const { rows: R, cols: C } = duck, X = (i) => px + ((R - 1 - i) / (R - 1)) * w, Y = (v) => py + ((v + 0.8) / 7.6) * h;
@@ -360,10 +360,10 @@ const scenes = {
     },
   },
   end: {
-    length: 15,
+    length: 13,
     frame(t) {
       flow(1 / FPS);
-      shot([[0, ...HERO, 0], [15, V(30, 52, 92), V(30, 0, -80), 0]], t);
+      shot([[0, ...HERO, 0], [15, V(8, 80, 112), V(8, 0, -64), 0]], t);
       sea(t);
       shade(0.6);
       x.fillStyle = `rgb(4 8 10 / ${0.35 * smooth(8, 10, t)})`;
