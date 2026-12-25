@@ -167,7 +167,7 @@ row($("#simscores"), [
   ],
 ]);
 $("#small").textContent =
-  `The scores use ${d.score.points.toLocaleString("en-US")} grid points, and only ${low.points} of them are in that shallow band. Counting just the ${low.sure} of those that the standard method is sure about, it’s ${cm(low.lull)} against ${cm(low.cbathy)}.`;
+  `The scores use ${d.score.points.toLocaleString("en-US")} grid points, and only ${low.points} of them are in that shallow band. Counting just the ${low.sure} of those that the standard method is sure about, it’s ${cm(low.lull)} against ${cm(low.cbathy)}. On a second recording, made two days after the survey, Lull was off by ${cm(d.score["two days later"].mae)}.`;
 for (const e of document.querySelectorAll("[data-n]"))
   e.textContent = e.dataset.n
     .split(".")

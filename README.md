@@ -29,19 +29,21 @@ npm test           # wave physics, and the page's network against PyTorch
 
 ## Results
 
-**On 200 simulated beaches kept out of training** (600 clips), the average depth error is 18 cm. Guessing each beach's own average depth gives 125 cm. Of the 264 clips with a rip (0.3 m/s or more over 25 by 30 m), 97% were flagged, and so were 6% of the 180 clips with almost no outward current. 156 clips fell in between and are left out of those two numbers.
+**On 260 simulated beaches kept out of training** (780 clips), the average depth error is 17 cm. Guessing from the distance to the waterline, with no video, gives 74 cm. Of the 330 clips with a rip (0.3 m/s or more over 25 by 30 m), 98% were flagged, and so were 5% of the 237 clips with almost no outward current. 213 clips fell in between and are left out of those two numbers. Half of the rips were placed within 14 m of the strongest outflow.
 
 **On the real beach at Duck, 16 November 2015** (1,416 grid points, compared with a survey from the same day):
 
 | Average error | All depths | 0.5 to 2 m | 2 to 4 m | 4 to 7 m |
 |---|---|---|---|---|
-| Lull | 38 cm | 25 cm | 26 cm | 48 cm |
+| Lull | 30 cm | 23 cm | 23 cm | 35 cm |
 | cBathy, the standard method | 27 cm | 61 cm | 19 cm | 26 cm |
-| No video, average simulated profile from the waterline | 56 cm | 47 cm | 64 cm | 53 cm |
+| No video, average simulated profile from the waterline | 56 cm | 48 cm | 65 cm | 53 cm |
 
-cBathy is better overall. Lull is closer in the shallowest water, though that column is only 144 points. Restricted to the 128 where cBathy trusts itself (its error estimate is under 0.5 m), the shallow errors are 24 cm and 50 cm.
+cBathy is better overall. Lull is closer in the shallowest water, though that column is only 144 points. Restricted to the 128 where cBathy trusts itself (its error estimate is under 0.5 m), the shallow errors are 23 cm and 50 cm.
 
 This was not a blind test. Early versions did badly at Duck, and comparing its video with the simulated ones showed why: our waves came from too few directions, our cameras were too clean, and a 17-minute recording is smoother than the 2 to 4 minute clips used in training. All three were changed. The network was never trained on Duck.
+
+The toolbox has a second recording, from 18 November. Lull does worse on it: 63 cm, mostly by reading the deeper water as too shallow. The only survey to compare with was two days old by then, so some of that may be sand that moved.
 
 ## What it cannot do
 

@@ -66,6 +66,7 @@ truth = Grid((sy, sx), tide - z, bounds_error=False)(P); std = Grid((cy, cx), ch
 v = duck.video("nov16"); o = read(net, v)
 score = compare(o[0])
 
+score["two days later"] = compare(read(net, duck.video("nov18"))[0], "nov18")["lull"]
 line = np.array([sx[np.where(tide - z[j] > 0.1)[0][0]] for j in range(len(sy))])
 away = (duck.XS[:96, None] - np.interp(duck.YS[:200], sy, line)[None]) / 5
 score["no video"] = compare(plain(away))["lull"]

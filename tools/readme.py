@@ -4,7 +4,7 @@ import json, re
 r = json.load(open("web/data/results.json"))
 s, d = r["sim"], r["duck"]["score"]
 cm = lambda v: f"{v * 100:.0f} cm"
-text = f"""**On {s['beaches']} simulated beaches kept out of training** ({s['clips']} clips), the average depth error is {cm(s['mae'])}. Guessing from the distance to the waterline, with no video, gives {cm(s['no video'])}. Of the {s['rips']} clips with a rip (0.3 m/s or more over 25 by 30 m), {s['found']:.0%} were flagged, and so were {s['false']:.0%} of the {s['calms']} clips with almost no outward current. Half of the rips were placed within {s['median_miss']:.0f} m of the strongest outflow. {s['clips'] - s['rips'] - s['calms']} clips fell in between and are left out of those two numbers.
+text = f"""**On {s['beaches']} simulated beaches kept out of training** ({s['clips']} clips), the average depth error is {cm(s['mae'])}. Guessing from the distance to the waterline, with no video, gives {cm(s['no video'])}. Of the {s['rips']} clips with a rip (0.3 m/s or more over 25 by 30 m), {s['found']:.0%} were flagged, and so were {s['false']:.0%} of the {s['calms']} clips with almost no outward current. {s['clips'] - s['rips'] - s['calms']} clips fell in between and are left out of those two numbers. Half of the rips were placed within {s['median_miss']:.0f} m of the strongest outflow.
 
 **On the real beach at Duck, 16 November 2015** ({d['points']:,} grid points, compared with a survey from the same day):
 
@@ -16,7 +16,9 @@ text = f"""**On {s['beaches']} simulated beaches kept out of training** ({s['cli
 
 cBathy is better overall. Lull is closer in the shallowest water, though that column is only {d['shallow']['points']} points. Restricted to the {d['shallow']['sure']} where cBathy trusts itself (its error estimate is under 0.5 m), the shallow errors are {cm(d['shallow']['lull'])} and {cm(d['shallow']['cbathy'])}.
 
-This was not a blind test. Early versions did badly at Duck, and comparing its video with the simulated ones showed why: our waves came from too few directions, our cameras were too clean, and a 17-minute recording is smoother than the 2 to 4 minute clips used in training. All three were changed. The network was never trained on Duck."""
+This was not a blind test. Early versions did badly at Duck, and comparing its video with the simulated ones showed why: our waves came from too few directions, our cameras were too clean, and a 17-minute recording is smoother than the 2 to 4 minute clips used in training. All three were changed. The network was never trained on Duck.
+
+The toolbox has a second recording, from 18 November. Lull does worse on it: {cm(d['two days later']['mae'])}, mostly by reading the deeper water as too shallow. The only survey to compare with was two days old by then, so some of that may be sand that moved."""
 t = open("README.md").read()
 t = re.sub(r"## Results\n.*?\n## What it cannot do", lambda m: f"## Results\n\n{text}\n\n## What it cannot do", t, flags=re.S)
 open("README.md", "w").write(t)
