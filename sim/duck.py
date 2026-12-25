@@ -8,7 +8,7 @@ import numpy as np
 import scipy.io
 from scipy.spatial import Delaunay
 
-DATA = os.environ.get("CBATHY", "/root/data/cbathy") + "/DemoData/"
+DATA = os.environ.get("CBATHY", "cBathy-Toolbox") + "/DemoData/"
 DAYS = {"nov16": "1447691340", "nov18": "1447862340"}
 # Measured on the 16th (m, NAVD88). For the 18th the toolbox lists only a prediction, 1.2 cm higher than its own for the 16th.
 TIDE = {"nov16": 0.2875, "nov18": 0.2994}
