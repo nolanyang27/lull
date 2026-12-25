@@ -1,7 +1,11 @@
 """The network: surface video features in, seabed and current out."""
+import os
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+
+
+WIDTHS = tuple(map(int, os.environ.get("WIDTHS", "32,56,88").split(",")))
 
 
 class Block(nn.Module):
@@ -17,7 +21,7 @@ class Block(nn.Module):
 class Reader(nn.Module):
     """Outputs: depth (m), log variance of depth, onshore and alongshore current (m/s)."""
 
-    def __init__(self, inp=52, w=(32, 56, 88)):
+    def __init__(self, inp=52, w=WIDTHS):
         super().__init__()
         self.w = w
         self.stem = nn.Conv2d(inp, w[0], 1)
@@ -38,3 +42,23 @@ class Reader(nn.Module):
         b = self.e1(b + self.u1(up(c)))
         a = self.e0(a + self.u0(up(b)))
         return self.out(F.relu(a)) * self.scale + self.shift
+
+
+def widen(old, net):
+    """Weights for a wider Reader that gives the same answers as a narrower one: some channels are repeated,
+    and whatever reads a repeated channel counts it for half. A little noise lets the copies drift apart."""
+    new = net.state_dict()
+    was = (old["stem.weight"].shape[0], old["t1.weight"].shape[0], old["t2.weight"].shape[0])
+    if was == net.w:
+        return old
+    level = dict(stem=(None, 0), d0=(0, 0), t1=(0, 1), d1=(1, 1), t2=(1, 2), d2=(2, 2), u1=(2, 1), e1=(1, 1), u0=(1, 0), e0=(0, 0), out=(0, None))
+    pick = [torch.arange(b) % a for a, b in zip(was, net.w)]
+    share = [1 / torch.bincount(p, minlength=a)[p] for p, a in zip(pick, was)]
+    for name, w in old.items():
+        i, o = level[name.split(".")[0]]
+        if o is not None:
+            w = w[pick[o]]
+        if i is not None and w.ndim == 4:
+            w = w[:, pick[i]] * share[i][None, :, None, None]
+        new[name] = w + 0.02 * w.std() * torch.randn_like(w) * (w.ndim == 4)
+    return new

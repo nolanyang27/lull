@@ -1,15 +1,16 @@
-"""python3 train.py SIMS OUT.pt STEPS  -  learn to read the seabed from the surface.
+"""python3 train.py SIMS OUT.pt STEPS [START.pt COASTS]  -  learn to read the seabed from the surface.
 
-Files are split by beach: names ending in 0 are the test set, in 5 validation.
-"""
+Files are split by beach: names ending in 0 are the test set, in 5 validation. COASTS holds what coasts.py makes, and
+all of it is for training. START.pt is a network to go on from. If it is smaller, it is widened first."""
 import copy, glob, os, sys, time
 import numpy as np
 import torch
-from net import Reader
+from net import Reader, widen
 
 torch.set_num_threads(int(os.environ.get("THREADS", 4)))
 B = 10
 EVERY = int(os.environ.get("EVERY", 250))
+RATE = float(os.environ.get("RATE", 2e-3))
 EDGE = 14                                    # rows where the simulator feeds waves in
 
 
@@ -92,8 +93,10 @@ def losses(o, y, edge):
     return nll + 0.2 * dry + 1.0 * cur, err[wet].mean()
 
 
-def main(folder, out, steps, warm=None):
+def main(folder, out, steps, warm=None, coasts=None):
     tr, va, te = split(folder)
+    if coasts:
+        tr = tr + sorted(glob.glob(coasts + "/*.npz"))
     X, Y, _ = load(tr)
     Xv, Yv, _ = load(va)
     print("train", X.shape, "val", Xv.shape, "test files", len(te), flush=True)
@@ -101,11 +104,11 @@ def main(folder, out, steps, warm=None):
     rng = np.random.default_rng(0)
     net = Reader().to(memory_format=torch.channels_last)
     if warm:
-        net.load_state_dict(torch.load(warm)["net"])
+        net.load_state_dict(widen(torch.load(warm)["net"], net))
     ema = copy.deepcopy(net)
     print("parameters", sum(p.numel() for p in net.parameters()))
-    opt = torch.optim.AdamW(net.parameters(), 2e-3, weight_decay=0.02)
-    sch = torch.optim.lr_scheduler.OneCycleLR(opt, 2e-3, total_steps=steps, pct_start=0.1)
+    opt = torch.optim.AdamW(net.parameters(), RATE, weight_decay=0.02)
+    sch = torch.optim.lr_scheduler.OneCycleLR(opt, RATE, total_steps=steps, pct_start=0.1)
     t0 = time.time(); run = 0
     for s in range(1, steps + 1):
         k = rng.integers(0, len(X), 16)
