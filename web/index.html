@@ -74,9 +74,56 @@
 
 <div id="page">
   <article id="proof">
-    <h2>Then we tried a real beach.</h2>
-    <div id="results"></div>
+    <h2>Then it read a real beach.</h2>
+    <p class="intro">On 16 November 2015, cameras on a tower at Duck, North Carolina filmed the waves for 17 minutes. The same day, the US Army Corps of Engineers measured the seabed from an amphibious vehicle. Lull was trained only on simulated beaches. We gave it the video and compared.</p>
+    <div class="duck">
+      <figure><img src="data/duck.jpg" alt="The view from the research tower: brown sand, a line of white surf and a gray-green sea" width="1200" height="640"><figcaption>One of the tower cameras that day</figcaption></figure>
+        <figure><canvas data-strip="frame"></canvas><figcaption>What the cameras saw, seen from above</figcaption></figure>
+        <figure><canvas data-strip="lull"></canvas><figcaption>The seabed Lull read from the video</figcaption></figure>
+        <figure><canvas data-strip="survey"></canvas><figcaption>The seabed the survey measured</figcaption></figure>
+      <figure class="cut"><canvas id="cut" role="img" aria-label="A slice through the seabed: the survey, Lull and the standard method"></canvas>
+        <label>Slide along the beach <input id="along" type="range" min="0" max="100" value="20"></label></figure>
+    </div>
+    <dl id="scores"></dl>
+    <p class="note">The standard method is <a href="https://doi.org/10.1002/jgrc.20199">cBathy</a>, which fits wave physics directly and has been refined at this very beach. Its result is the one its authors publish with the data. We leave out the strip around the research pier, and water deeper than the edge of the survey. It is one beach on one calm day with no rip, so it tests the seabed and not the current.</p>
   </article>
+
+  <article id="method">
+    <h2>It learned from beaches that don’t exist.</h2>
+    <p class="intro">To learn what a seabed does to the waves above it, you need thousands of beaches where both are known. Almost none have been measured. So Lull makes them up.</p>
+    <ol class="steps">
+      <li><h3>Simulate</h3><p>We wrote a wave model that solves the Boussinesq equations: waves bend, steepen and break, and rips form by themselves. It ran on <b data-n="sim.trainbeaches"></b> random beaches. The same code, compiled for the web, is the sea on this page.</p></li>
+      <li><h3>Film</h3><p>Each beach is filmed by a pretend camera with random height, angle, light and noise. Lull never sees the water’s true height, only pixels getting lighter and darker.</p></li>
+      <li><h3>Read</h3><p>Waves slow down in shallow water. For ten wave speeds, Lull measures how each ripple passes from one pixel to the next. A network with <b>659,372</b> weights turns that into depth, current and its own uncertainty.</p></li>
+    </ol>
+  </article>
+
+  <article id="tests">
+    <h2><span data-n="sim.beaches"></span> beaches it had never seen.</h2>
+    <p class="intro">These were simulated and set aside before training.</p>
+    <dl id="simscores"></dl>
+    <p class="note">A rip here means water leaving at 0.3 m a second or faster over an area of about 25 by 30 m. No simulation is a real beach, and Lull’s view of currents hasn’t been checked against measurements at sea.</p>
+  </article>
+
+  <article id="why">
+    <h2>Most people can’t see it.</h2>
+    <dl>
+      <div><dt>13%</dt><dd>of 392 beachgoers in Texas picked the most dangerous photo and pointed to the rip in it. <a href="https://doi.org/10.1007/s11069-014-1061-3">Brannstrom et al., 2014</a></dd></div>
+      <div><dt>22%</dt><dd>of 132 people on a New Zealand beach could find the rip in front of them. <a href="https://nhess.copernicus.org/articles/21/115/2021/">Pitman et al., 2021</a></dd></div>
+      <div><dt>100+</dt><dd>people are thought to drown in rips each year in the United States alone. <a href="https://nhess.copernicus.org/articles/19/389/2019/">Brewster et al., 2019</a></dd></div>
+    </dl>
+    <p class="note"><b>Lull teaches. It can’t tell you a beach is safe.</b> Swim near a lifeguard. If a rip takes you, don’t fight it: float, wave and shout, and swim along the beach to leave the current if you can. <a href="https://www.weather.gov/safety/ripcurrent">National Weather Service</a></p>
+  </article>
+
+  <footer>
+    <p>Lull was built for GenHacks 2026 by Nolan Yang, with Claude Code.</p>
+    <details><summary>References and credits</summary><ul>
+      <li>Video, survey and cBathy output: <a href="https://github.com/Coastal-Imaging-Research-Network/cBathy-Toolbox">CIRN cBathy Toolbox</a>, GPL-3.0, from the Army Corps Field Research Facility and Oregon State University</li>
+      <li>Wave model: <a href="https://doi.org/10.1016/0378-3839(92)90019-Q">Madsen and Sørensen 1992</a>; breaking after <a href="https://doi.org/10.1061/(ASCE)0733-950X(2000)126:1(39)">Kennedy et al. 2000</a>; wet and dry cells after <a href="https://doi.org/10.1137/S1064827503431090">Audusse et al. 2004</a></li>
+      <li>Related work: <a href="https://www.unsw.edu.au/newsroom/news/2026/11/Using-AI-learn-spot-dangerous-rips-beaches">RipEye</a> at UNSW finds rips in photographs. Lull reads the motion of the waves, and shows the seabed behind them.</li>
+      <li>Graphics: <a href="https://threejs.org">three.js</a>, MIT. Typeface: <a href="https://github.com/ateliertriay/bricolage">Bricolage Grotesque</a>, OFL</li>
+    </ul></details>
+  </footer>
 </div>
 <noscript>Lull needs JavaScript to simulate the sea.</noscript>
 <script type="module" src="js/app.js"></script>

@@ -1,0 +1,9 @@
+{
+  "name": "lull",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "python3 -m http.server 8000 -d web",
+    "test": "node --test tests/read.test.mjs tests/surf.test.mjs"
+  }
+}

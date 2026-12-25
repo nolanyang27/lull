@@ -3,6 +3,7 @@ import * as THREE from "../vendor/three.js";
 import { N, M, DX, WIDTH, SHORE } from "./beach.js";
 import { surfacePass, sea, bed, dome, skirt, water, ribbon } from "./shaders.js";
 
+THREE.ColorManagement.enabled = false;      // colours below are already the ones to show
 const half = (() => { // fast float32 -> float16
   const f = new Float32Array(1), u = new Uint32Array(f.buffer);
   return (x) => { f[0] = x; const v = u[0], s = (v >>> 16) & 0x8000, e = ((v >>> 23) & 255) - 112; return e <= 0 ? s : e > 30 ? s | 0x7bff : s | (e << 10) | ((v >>> 13) & 1023); };

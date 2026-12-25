@@ -171,3 +171,4 @@ function tags() {
 }
 requestAnimationFrame(loop);
 window.lull = { world, get run() { return run; }, chosen };
+import("./results.js");
