@@ -597,3 +597,12 @@ header {
     backdrop-filter: blur(12px);
   }
 }
+.side {
+  text-shadow: 0 0 14px rgb(4 8 10 / 0.9);
+}
+.side button {
+  text-shadow: none;
+}
+#stakes {
+  color: var(--ink);
+}
