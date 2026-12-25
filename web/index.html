@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lull: where would you swim?</title>
+<meta name="description" content="Tap the water on a live 3D beach and see where the current takes you. Then watch a neural network read the hidden seabed from the waves alone.">
+<meta name="theme-color" content="#04080a">
+<link rel="icon" href="icon.svg">
+<link rel="preload" href="fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="modulepreload" href="vendor/three.js">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <a class="name" href="#top"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 4h22v12H5z" fill="#ff4a2e"/><path d="M5 16h22v3c-4 6-7-2-11 3s-7-2-11 2z" fill="#ffc93c"/></svg>Lull</a>
+  <nav><a href="#under">The rip</a><a href="#out">Getting out</a><a href="#read">Read the water</a><a href="#proof">Results</a></nav>
+</header>
+<canvas id="sea" role="img" aria-label="A live 3D beach with waves breaking on a sandbar"></canvas>
+<div id="tags" aria-hidden="true"></div>
+<div id="shade" aria-hidden="true"></div>
+
+<main id="top">
+  <section class="scene" data-scene="hero">
+    <div class="left">
+      <h1 id="big">Where would you swim?</h1>
+    </div>
+    <div class="side" id="choice">
+      <p class="lead" id="say" role="status">Tap the water. The current will do the rest.</p>
+      <div class="row" id="acts"><button class="main" id="calm">Drop me in the calm strip</button><button class="quiet" id="white">In the white water</button></div>
+    </div>
+  </section>
+
+  <section class="scene" id="under" data-scene="under">
+    <div class="card">
+      <h2>The calm strip is the current.</h2>
+      <p class="lead">Waves break on the <b class="sand">sandbar</b> and push water toward the beach. It has to get back out, so it drains through the <b class="red">gap</b>. The gap is deep, so waves don’t break there. From the sand, it looks like the safest place to swim.</p>
+      <p class="fine">This is a rip current. Nobody drew it: it forms here because the simulation solves the motion of the water. It is running now at <b id="ripspeed">–</b>. Depths are stretched six times.</p>
+    </div>
+  </section>
+
+  <section class="scene" id="out" data-scene="out">
+    <div class="card">
+      <h2>Three people. One rip.</h2>
+      <p class="lead">All three start in the gap, <span id="startout">70</span> m from the sand. Each does something different.</p>
+      <ul id="race">
+        <li data-plan="in"><i></i><div><b>Swims straight in</b><span>Waiting</span></div></li>
+        <li data-plan="along"><i></i><div><b>Swims sideways, then in</b><span>Waiting</span></div></li>
+        <li data-plan="drift"><i></i><div><b>Floats</b><span>Waiting</span></div></li>
+      </ul>
+      <div class="row"><button class="main" id="go">Start</button></div>
+      <p class="fine" id="verdict">Every run is different, because the waves never repeat. Swimmers here manage 0.4 m a second.</p>
+    </div>
+  </section>
+
+  <section class="scene" id="read" data-scene="read">
+    <div class="card wide">
+      <h2>Now find it from the surface.</h2>
+      <p class="lead">A camera on the dune can’t see the seabed. A neural network watches how the waves move and draws the bottom it thinks is there, in <b class="yellow">yellow</b>.</p>
+      <div class="maps">
+        <figure><canvas id="m-film" width="40" height="96"></canvas><figcaption>What the camera sees</figcaption></figure>
+        <figure><canvas id="m-net" width="160" height="384"></canvas><figcaption>What Lull reads</figcaption></figure>
+        <figure><canvas id="m-true" width="160" height="384"></canvas><figcaption>What is really there</figcaption></figure>
+      </div>
+      <p id="reading" role="status">Watching the water…</p>
+      <div class="dials">
+        <label>Move the gap <input id="gap" type="range" min="70" max="330" value="235"></label>
+        <label>Wave height <input id="hs" type="range" min="0.6" max="1.8" step="0.05" value="1.25"></label>
+      </div>
+      <p class="fine">Move something and it starts again from nothing.</p>
+    </div>
+  </section>
+</main>
+
+<div id="page">
+  <article id="proof">
+    <h2>Then we tried a real beach.</h2>
+    <div id="results"></div>
+  </article>
+</div>
+<noscript>Lull needs JavaScript to simulate the sea.</noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
