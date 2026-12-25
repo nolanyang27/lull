@@ -10,22 +10,25 @@ from net import Reader
 torch.set_num_threads(4)
 
 
+CLIP = 512                                 # 256 s, the longest clip the network was trained on
+
+
 def read(net, video):
-    f = features(np.nan_to_num(video[:, :96]))
-    f[:, np.isnan(video[:, :96]).any(0)] = 0
-    f = f[:, :, :200]
-    with torch.no_grad():
-        both = []
-        for flip in (False, True):
-            x = torch.from_numpy(f)[None]
-            if flip:
-                from train import mirror
-                x, _ = mirror(x, torch.zeros(1, 4, 96, 200))
-            o = net(x)
-            both.append(o.flip(-1) if flip else o)
-    o = (both[0] + both[1])[0].numpy() / 2
-    o[3] = (both[0][0, 3] - both[1][0, 3]).numpy() / 2
-    return o
+    """Read each clip of the video, straight and mirrored, and average."""
+    from train import mirror
+    v = video[:, :96, :200]
+    blind = np.isnan(v).any(0)
+    out = []
+    for a in range(0, len(v) - CLIP + 1, CLIP):
+        f = features(np.nan_to_num(v[a : a + CLIP]))
+        f[:, blind] = 0
+        x = torch.from_numpy(f)[None]
+        with torch.no_grad():
+            out.append(net(x)[0])
+            o = net(mirror(x, torch.zeros(1, 4, 96, 200))[0])[0].flip(-1)
+        o[3] = -o[3]
+        out.append(o)
+    return torch.stack(out).mean(0).numpy()
 
 
 def compare(depth, day="nov16"):
@@ -47,6 +50,10 @@ def compare(depth, day="nov16"):
         for a, b in ((0.5, 2), (2, 4), (4, 7)):
             k = ok & (t >= a) & (t < b)
             r[name][f"mae {a}-{b} m"] = float(np.abs(v - t)[k].mean())
+    sure = ok & (ce.ravel() < 0.5)                             # where cBathy itself says it can be trusted
+    r["where cbathy is sure"] = dict(points=int(sure.sum()), lull=float(np.abs(l - t)[sure].mean()), cbathy=float(np.abs(c - t)[sure].mean()))
+    low = ok & (t < 2)
+    r["shallow"] = dict(points=int(low.sum()), sure=int((low & sure).sum()), lull=float(np.abs(l - t)[low & sure].mean()), cbathy=float(np.abs(c - t)[low & sure].mean()))
     r["points"] = int(ok.sum())
     r["guess the mean"] = float(t[ok].std())
     return r

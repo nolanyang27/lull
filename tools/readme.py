@@ -1,0 +1,22 @@
+"""python3 tools/readme.py  -  write the scores in web/data/results.json into README.md."""
+import json, re
+
+r = json.load(open("web/data/results.json"))
+s, d = r["sim"], r["duck"]["score"]
+cm = lambda v: f"{v * 100:.0f} cm"
+text = f"""**On {s['beaches']} simulated beaches kept out of training** ({s['clips']} clips), the average depth error is {cm(s['mae'])}. Guessing each beach's own average depth gives {cm(s['flat'])}. Of the {s['rips']} clips with a rip (0.3 m/s or more over 25 by 30 m), {s['found']:.0%} were flagged, and so were {s['false']:.0%} of the {s['calms']} clips with almost no outward current. {s['clips'] - s['rips'] - s['calms']} clips fell in between and are left out of those two numbers.
+
+**On the real beach at Duck, 16 November 2015** ({d['points']:,} grid points, compared with a survey from the same day):
+
+| Average error | All depths | 0.5 to 2 m | 2 to 4 m | 4 to 7 m |
+|---|---|---|---|---|
+| Lull | {cm(d['lull']['mae'])} | {cm(d['lull']['mae 0.5-2 m'])} | {cm(d['lull']['mae 2-4 m'])} | {cm(d['lull']['mae 4-7 m'])} |
+| cBathy, the standard method | {cm(d['cbathy']['mae'])} | {cm(d['cbathy']['mae 0.5-2 m'])} | {cm(d['cbathy']['mae 2-4 m'])} | {cm(d['cbathy']['mae 4-7 m'])} |
+| No video, average simulated profile from the waterline | {cm(d['no video']['mae'])} | {cm(d['no video']['mae 0.5-2 m'])} | {cm(d['no video']['mae 2-4 m'])} | {cm(d['no video']['mae 4-7 m'])} |
+
+cBathy is better overall. Lull is closer in the shallowest water, though that column is only {d['shallow']['points']} points. Restricted to the {d['shallow']['sure']} where cBathy trusts itself (its error estimate is under 0.5 m), the shallow errors are {cm(d['shallow']['lull'])} and {cm(d['shallow']['cbathy'])}.
+
+This was not a blind test. Early versions did badly at Duck, and comparing its video with the simulated ones showed why: our waves came from too few directions, our cameras were too clean, and a 17-minute recording is smoother than the 2 to 4 minute clips used in training. All three were changed. The network was never trained on Duck."""
+t = open("README.md").read()
+t = re.sub(r"## Results\n.*?\n## What it cannot do", lambda m: f"## Results\n\n{text}\n\n## What it cannot do", t, flags=re.S)
+open("README.md", "w").write(t)

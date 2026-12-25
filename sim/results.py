@@ -18,8 +18,7 @@ wet = Y[:, 0] > 0.3
 wet[:, :EDGE] = False
 err = np.abs(O[:, 0] - Y[:, 0])
 mean = np.array([Y[k, 0][wet[k]].mean() for k in range(len(Y))])
-beaches = len(np.unique(Y[:, 0].reshape(len(Y), -1)[:, 1500:1700].sum(1)))
-sim = dict(beaches=beaches, clips=len(X), trainbeaches=sum(len(np.load(f)["w"]) for f in tr) // 3, mae=float(err[wet].mean()), rmse=float(np.sqrt((err[wet] ** 2).mean())),
+sim = dict(beaches=len(X) // 3, clips=len(X), trainbeaches=sum(len(np.load(f)["w"]) for f in tr) // 3, mae=float(err[wet].mean()), rmse=float(np.sqrt((err[wet] ** 2).mean())),
            flat=float(np.abs(Y[:, 0] - mean[:, None, None])[wet].mean()))
 sim["current_rmse"] = float(np.sqrt(((O[:, 2] - Y[:, 1])[wet] ** 2).mean())); sim["current_spread"] = float(np.sqrt((Y[:, 1][wet] ** 2).mean()))
 sim["current_corr"] = float(np.corrcoef(O[:, 2][wet], Y[:, 1][wet])[0, 1])
@@ -51,6 +50,20 @@ q = lambda a: np.where(np.isfinite(a), np.round(np.nan_to_num(a) * 100), -9999).
 truth = Grid((sy, sx), tide - z, bounds_error=False)(P); std = Grid((cy, cx), ch, bounds_error=False)(P)
 v = duck.video("nov16"); o = read(net, v)
 score = compare(o[0])
+
+# What you would guess without the video: the average simulated beach, lined up with the real waterline.
+T = load(tr[::4])[1][::3, 0].astype(float)
+prof = [[] for _ in range(100)]
+for d in T:
+    for j in range(0, d.shape[1], 4):
+        shore = np.where(d[:, j] < 0.1)[0]
+        if len(shore):
+            for i in range(EDGE, shore[0]):
+                prof[shore[0] - i].append(d[i, j])
+prof = np.array([np.mean(c) if len(c) > 50 else np.nan for c in prof])
+line = np.array([sx[np.where(tide - z[j] > 0.1)[0][0]] for j in range(len(sy))])
+away = (duck.XS[:96, None] - np.interp(duck.YS[:200], sy, line)[None]) / 5
+score["no video"] = compare(np.interp(away, np.arange(100)[np.isfinite(prof)], prof[np.isfinite(prof)]))["lull"]
 print(json.dumps(score, indent=1))
 g = lambda f: Grid((duck.YS[:200], duck.XS[:96][::-1]), f[::-1].T, bounds_error=False)(P)
 frame = v[900][rows][:, 50:151]

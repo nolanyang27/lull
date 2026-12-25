@@ -38,6 +38,24 @@ def mirror(x, y):
     return x, y
 
 
+def field(rng, h, w, low, high):
+    """A smooth random map, constant in some directions, between low and high."""
+    g = torch.from_numpy(rng.uniform(low, high, (1, 1, rng.integers(1, 4), rng.integers(1, 4)))).float()
+    return torch.nn.functional.interpolate(g, (h, w), mode="bilinear", align_corners=True)[0, 0]
+
+
+def weather(x, rng):
+    """Change how strong and how coherent each band looks, but not its phase. Depth lives in the phase;
+    the strength also depends on light, distance, spray and camera, which no simulator gets right."""
+    h, w = x.shape[1:]
+    tilt = rng.normal(0, 0.35)
+    for b in range(B):
+        power = field(rng, h, w, 0.65, 1.4) * float(np.exp(tilt * (b - B / 2) / B * 2))
+        x[b] *= power
+        x[[B + b, 2 * B + b]] *= power * field(rng, h, w, rng.uniform(0.45, 1), 1)
+        x[[3 * B + b, 4 * B + b]] *= power * field(rng, h, w, rng.uniform(0.35, 1), 1)
+
+
 def augment(x, y, rng):
     n = x.shape[2]
     if rng.random() < 0.5:
@@ -47,6 +65,8 @@ def augment(x, y, rng):
     edge = torch.zeros(n, dtype=torch.bool); edge[EDGE:] = True
     x, y, edge = x[:, :, a : a + size].clone(), y[:, :, a : a + size], edge[a : a + size]
     for k in range(len(x)):                  # no two cameras or seas are alike, so don't lean on one channel
+        if rng.random() < 0.8:
+            weather(x[k], rng)
         for b in np.where(rng.random(B) < 0.08)[0]:
             x[k, b : 5 * B : B] = 0
         x[k, 5 * B] = x[k, 5 * B] * rng.uniform(0.6, 1.4) + rng.normal(0, 0.08)

@@ -2,7 +2,7 @@
 
 Lull shows you a rip current from the inside, then tries to find one from the surface.
 
-Open the page and you are standing on a beach. Two patches of white water, a calm strip between them, and one question: where would you swim? Tap the calm strip and the water carries you out to sea. The sea then turns to glass, and you can see why: waves push water over a sandbar, and it drains back out through the gap.
+Open the page and you are standing on a beach. Two patches of white water, a calm strip between them, and one question: where would you swim? Tap the calm strip and the water carries you out to sea. The sea then turns to glass, and you can see why: waves push water over a sandbar, and it drains back out through the gap. After that you get three new beaches and have to find the rip yourself.
 
 The second half is about the seabed. A rip is shaped by sand nobody on the beach can see. Lull films its own sea twice a second, measures how each wave travels between pixels, and passes that to a neural network that estimates the depth and the current. The network was trained only on simulated beaches. We then tested it on tower video of a real beach that had been surveyed on the same day.
 
@@ -19,7 +19,7 @@ npm test           # wave physics, and the page's network against PyTorch
 
 ## How it works
 
-**The sea** (`sim/surf.c`). An extended Boussinesq model (Madsen and Sørensen, 1992) on a 2.5 m grid: WENO reconstruction, an HLL Riemann solver, third-order Runge-Kutta steps, wetting and drying after Audusse et al. (2004), and an eddy viscosity for breaking waves in the spirit of Kennedy et al. (2000). Nothing in the code mentions a rip. One appears when the bar has a gap, and a test checks that none appears when it does not. The same file is compiled to WebAssembly for the page and to a shared library for making training data.
+**The sea** (`sim/surf.c`). An extended Boussinesq model based on Madsen and Sørensen (1992) on a 2.5 m grid: WENO reconstruction, an HLL Riemann solver, third-order Runge-Kutta steps, wetting and drying after Audusse et al. (2004), and an eddy viscosity for breaking waves in the spirit of Kennedy et al. (2000). Nothing in the solver mentions a rip. Currents form wherever the bar is lower than its surroundings, and a test checks that filling the gap in weakens the one that was there. The same file is compiled to WebAssembly for the page and to a shared library for making training data.
 
 **The camera** (`sim/beach.py`, `web/js/read.js`). A pretend camera turns the slope and foam of the water into brightness, with random position, light, contrast and noise. The network never sees the height of the water.
 
@@ -29,7 +29,19 @@ npm test           # wave physics, and the page's network against PyTorch
 
 ## Results
 
-RESULTS
+**On 200 simulated beaches kept out of training** (600 clips), the average depth error is 18 cm. Guessing each beach's own average depth gives 125 cm. Of the 264 clips with a rip (0.3 m/s or more over 25 by 30 m), 97% were flagged, and so were 6% of the 180 clips with almost no outward current. 156 clips fell in between and are left out of those two numbers.
+
+**On the real beach at Duck, 16 November 2015** (1,416 grid points, compared with a survey from the same day):
+
+| Average error | All depths | 0.5 to 2 m | 2 to 4 m | 4 to 7 m |
+|---|---|---|---|---|
+| Lull | 38 cm | 25 cm | 26 cm | 48 cm |
+| cBathy, the standard method | 27 cm | 61 cm | 19 cm | 26 cm |
+| No video, average simulated profile from the waterline | 56 cm | 47 cm | 64 cm | 53 cm |
+
+cBathy is better overall. Lull is closer in the shallowest water, though that column is only 144 points. Restricted to the 128 where cBathy trusts itself (its error estimate is under 0.5 m), the shallow errors are 24 cm and 50 cm.
+
+This was not a blind test. Early versions did badly at Duck, and comparing its video with the simulated ones showed why: our waves came from too few directions, our cameras were too clean, and a 17-minute recording is smoother than the 2 to 4 minute clips used in training. All three were changed. The network was never trained on Duck.
 
 ## What it cannot do
 
@@ -45,6 +57,7 @@ python3 sim/generate.py SIMS 1 20            # 20 beaches into SIMS/00001.npz; r
 python3 sim/train.py SIMS net.pt 40000
 CBATHY=/path/to/cBathy-Toolbox python3 sim/test_duck.py net.pt
 cd sim && python3 results.py ../net.pt SIMS && python3 export.py ../net.pt
+cd .. && node tools/start.mjs && python3 tools/readme.py
 ```
 
 You need NumPy, SciPy, PyTorch, h5py and a C compiler. The Duck data comes from the [cBathy Toolbox](https://github.com/Coastal-Imaging-Research-Network/cBathy-Toolbox) and is not copied here, apart from the small maps and the photo in `web/data`. `build.sh` rebuilds the WebAssembly, and `tools/film` renders the video.

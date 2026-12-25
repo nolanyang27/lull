@@ -137,18 +137,19 @@ const cm = (v) => `${Math.round(v * 100)} cm`,
   row = (el, list) => (el.innerHTML = list.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join(""));
 const L = d.score.lull,
   C = d.score.cbathy;
+const low = d.score.shallow;
 row($("#scores"), [
   [
     cm(L.mae),
-    `average error of Lull’s seabed, at ${d.score.points.toLocaleString("en-US")} points. The standard method’s is ${cm(C.mae)}.`,
+    `average error at ${d.score.points.toLocaleString("en-US")} grid points. The standard method is better here, at ${cm(C.mae)}. Guessing from the distance to the waterline, with no video, gives ${cm(d.score["no video"].mae)}.`,
   ],
   [
     cm(L["mae 0.5-2 m"]),
-    `in water shallower than 2 m, where people swim. The standard method’s is ${cm(C["mae 0.5-2 m"])}.`,
+    `in water shallower than 2 m, against ${cm(C["mae 0.5-2 m"])} for the standard method. That is only ${low.points} points. Counting just the ${low.sure} the standard method is sure about, it’s ${cm(low.lull)} against ${cm(low.cbathy)}.`,
   ],
   [
-    L.corr.toFixed(2),
-    `correlation with the survey. The standard method’s is ${C.corr.toFixed(2)}, and 1 is perfect.`,
+    "0",
+    "real beaches in its training. This isn’t a blind test, though: we saw early scores here and used them to make the pretend cameras and waves more realistic.",
   ],
 ]);
 row($("#simscores"), [
@@ -158,11 +159,11 @@ row($("#simscores"), [
   ],
   [
     pc(s.found),
-    `of the ${s.rips} clips with a rip were flagged. So were ${pc(s.false)} of the ${s.calms} clips without one.`,
+    `of the ${s.rips} clips with a rip were flagged. So were ${pc(s.false)} of the ${s.calms} clips with almost no outward current. The ${s.clips - s.rips - s.calms} clips in between are left out.`,
   ],
   [
     `${Math.round(s.median_miss)} m`,
-    "between the rip’s true strongest point and where Lull put it, in the middle case.",
+    "between the rip’s strongest point and where Lull put it, in the middle case.",
   ],
 ]);
 for (const e of document.querySelectorAll("[data-n]"))
