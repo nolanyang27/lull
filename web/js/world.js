@@ -199,23 +199,18 @@ export class World {
     this.bedTex.needsUpdate = true;
   }
 
-  /** A new simulation frame: surface height and foam, mean current onshore and alongshore. */
-  push(eta, foam, um, vm, time) {
+  /** A new simulation frame: surface height and foam. */
+  push(eta, foam, time) {
     this.frames.reverse();
     const t = this.frames[1],
-      a = t.image.data,
-      b = this.flowTex.image.data;
+      a = t.image.data;
     for (let c = 0, n = 0; c < N * M; c++, n += 4) {
       a[n] = half(eta[c]);
       a[n + 1] = half(foam[c]);
-      b[n] = half(vm[c]);
-      b[n + 1] = half(um[c]);
     }
-    t.needsUpdate = this.flowTex.needsUpdate = true;
+    t.needsUpdate = true;
     this.pass.uniforms.uA.value = this.frames[0];
     this.pass.uniforms.uB.value = t;
-    this.eta = eta;
-    this.flow = { um, vm };
     this.times = [this.times ? this.times[1] : time, time];
   }
 
@@ -349,8 +344,33 @@ export class World {
     for (const n of ["position", "aNext", "aTint"]) this.current.geometry.attributes[n].needsUpdate = true;
   }
 
+  /** The current as the network read it, spread from its 96 by 40 pixels to the finer grid. */
+  setFlow(r) {
+    const a = this.flowTex.image.data.fill(0);
+    this.flow = null;
+    if (r) {
+      const um = new Float32Array(N * M),
+        vm = new Float32Array(N * M);
+      for (let i = 0, c = 0; i < N; i++)
+        for (let j = 0; j < M; j++, c++) {
+          const y = Math.min(94.999, i / 2),
+            p = (y | 0) * 40,
+            u = y % 1,
+            q = (j / 4) | 0,
+            s = (q + 1) % 40,
+            v = (j / 4) % 1;
+          const at = (f) => (f[p + q] * (1 - v) + f[p + s] * v) * (1 - u) + (f[p + 40 + q] * (1 - v) + f[p + 40 + s] * v) * u;
+          a[c * 4] = half((vm[c] = at(r.vm)));
+          a[c * 4 + 1] = half((um[c] = at(r.um)));
+        }
+      this.flow = { um, vm };
+    }
+    this.flowTex.needsUpdate = true;
+  }
+
   /** The network's idea of the seabed, drawn as a wire net over the real one. */
   setGuess(r) {
+    this.setFlow(r);
     if (!this.net) {
       const g = new THREE.BufferGeometry(),
         idx = [];

@@ -36,18 +36,18 @@
   <div id="steps">
     <section id="top" data-step="top">
       <h1>Lull reads the seabed from the waves.</h1>
-      <p class="lead">Give it two minutes of video of the sea. It works out how deep the water is and where it’s flowing, and it never sees the bottom.</p>
-      <p>The brown sand is the real seabed. The <mark>yellow net</mark> is what Lull thinks is there. <span data-score role="status">Reading the waves…</span></p>
-      <p>Why bother? A gap in a sandbar can feed a rip current, the red streak, and rips are thought to drown more than 100 people a year in the United States. You can’t see the gap from the beach.</p>
+      <p class="lead">Give it two minutes of video of the sea. It works out how deep the water is and where it’s pulling out to sea, and it never sees the bottom.</p>
+      <p>The brown sand is the real seabed. The <mark>yellow net</mark> is where Lull thinks it is, and the red streaks are the rips it thinks are there. <span data-score role="status">Reading the waves…</span></p>
+      <p>Why bother? A gap in a sandbar can feed a rip current, and rips are thought to drown more than 100 people a year in the United States. You can’t see the gap from the beach.</p>
       <p><a class="go" href="#sea-step">See how it works</a></p>
     </section>
 
     <section id="sea-step" data-step="sea">
       <h2>1. Make a sea</h2>
       <p class="lead">To test an algorithm that finds hidden sand, you need a beach where you know what’s hidden. So Lull has its own.</p>
-      <p>The water is a grid of 30,720 squares, each 2.5 m wide. Every eighth of a second, the code works out how much water crosses each side of each square, then updates its height and speed. Waves bend, slow down and break because of that arithmetic.</p>
-      <figure class="code" data-file="sim/surf.c" data-from="re[c] -= (fe[c] - fe[b]) * r;" data-lines="4" data-key="re[c] -="><pre><code><mark><span>re[c] -= (fe[c] - fe[b]) * r;</span></mark><span>float right = fn[c] - .5f * g * hL[c] * hL[c], left = fn[b] - .5f * g * hR[b] * hR[b];</span><span>rn[c] -= (right - left + .5f * g * (hL[c] + hR[b]) * (eL[c] - eR[b])) * r;</span><span>rt[c] -= (ft[c] - ft[b]) * r;</span></code></pre><figcaption><a href="https://github.com/nolanyang27/lull/blob/main/sim/surf.c#L318-L321">sim/surf.c, line 318</a></figcaption></figure>
-      <p class="gloss">The marked line says: the water in square <code>c</code> rises by what flows in, minus what flows out to the next one. The two lines after it push water downhill, from a high square to a low one.</p>
+      <p>The water is a grid of 30,720 squares, each 2.5 m wide. Every eighth of a second, the code works out how much water crosses each side of each square, then updates its height and speed. Waves bend and slow down because of that arithmetic. Breaking takes one more rule, which drains energy from waves that get too steep.</p>
+      <figure class="code" data-file="sim/surf.c" data-from="re[c] -= (fe[c] - fe[b]) * r;" data-lines="1" data-key="re[c] -="><pre><code><mark><span>re[c] -= (fe[c] - fe[b]) * r;</span></mark></code></pre><figcaption><a href="https://github.com/nolanyang27/lull/blob/main/sim/surf.c#L318-L318">sim/surf.c, line 318</a></figcaption></figure>
+      <p class="gloss">This line runs for every square <code>c</code>. <code>fe[b]</code> is the water coming in through one side and <code>fe[c]</code> is the water leaving through the other. If more leaves than arrives, the level drops. The lines after it do the same sum for speed, so high water pushes toward low water.</p>
       <p>Nothing in the file mentions a rip current. One forms anyway, where the sandbar has a gap. It’s running now at <b id="ripspeed">–</b>.</p>
     </section>
 
@@ -73,25 +73,26 @@
       <p>The next pixel in sees the same wave a moment later. That delay gives the speed, and a formula from physics turns speed into depth.</p>
       <figure class="code" data-file="web/js/read.js" data-from="const turn = -Math.atan2(im, re)" data-lines="5" data-key="depth = Math.atanh"><pre><code><span>const turn = -Math.atan2(im, re), // the delay, as an angle</span><span>  delay = turn / w, // in seconds</span><span>  speed = 5 / delay, // m/s: the pixels are 5 m apart</span><span>  k = w / speed, // how tightly packed the waves are</span><mark><span>  depth = Math.atanh((w * w) / (9.81 * k)) / k;</span></mark></code></pre><figcaption><a href="https://github.com/nolanyang27/lull/blob/main/web/js/read.js#L208-L212">web/js/read.js, line 208</a></figcaption></figure>
       <p class="gloss" id="timing" aria-live="off"></p>
-      <p>Do that everywhere and you get the map on the right. It’s off by <b id="formula-error">–</b> on average. The formula expects gentle waves on a flat bottom, and a beach has neither.</p>
+      <p>Do that everywhere and you get the map on the right. It’s off by <b id="formula-error">–</b> on average. A lot of that is noise from judging one pixel at a time: average each one with its eight neighbors and it’s <b id="blend-error">–</b>. The rest is harder, because the formula expects gentle waves on a flat bottom.</p>
     </section>
 
     <section id="network" data-step="network">
       <h2>5. Let a network weigh it all up</h2>
       <p class="lead">One pixel’s timing is a shaky clue. A neural network looks at all of them together.</p>
       <p>It gets 52 maps: how strong each group of waves is, how it moves toward the beach and along it, and how bright and restless each spot looks. It studies them at three sizes, fine to coarse and back, so a pixel’s answer can lean on the sandbar around it.</p>
-      <figure class="code" data-file="web/js/read.js" data-from="const a = this.mix(&quot;stem&quot;" data-lines="3" data-key="this.mix("><pre><code><mark><span>const a = this.mix("stem", inp, CHANNELS, A, n);</span></mark><span>this.block("d0.0", a, A, h, w);</span><span>this.block("d0.1", a, A, h, w);</span></code></pre><figcaption><a href="https://github.com/nolanyang27/lull/blob/main/web/js/read.js#L286-L288">web/js/read.js, line 286</a></figcaption></figure>
-      <p class="gloss">The marked line blends the 52 maps into 32. Each <code>block</code> then compares every spot with its neighbors, twice. The gray squares are real maps from inside the network. This run took <b id="ms">–</b> ms on your device.</p>
+      <figure class="code" data-file="sim/net.c" data-from="t[k] += f[0] * p0[k]" data-lines="3" data-key="f[3] * p1[k]"><pre><code><span>t[k] += f[0] * p0[k] + f[1] * p0[k + 1] + f[2] * p0[k + 2] +</span><mark><span>        f[3] * p1[k] + f[4] * p1[k + 1] + f[5] * p1[k + 2] +</span></mark><span>        f[6] * p2[k] + f[7] * p2[k + 1] + f[8] * p2[k + 2];</span></code></pre><figcaption><a href="https://github.com/nolanyang27/lull/blob/main/sim/net.c#L39-L41">sim/net.c, line 39</a></figcaption></figure>
+      <p class="gloss">This is nearly all it does. For every spot, multiply it and its eight neighbors by nine weights and add them up (<code>p1</code> is its own row, <code>p0</code> and <code>p2</code> the rows either side). Training found the weights. The gray squares are real maps from inside the network. This run took <b id="ms">–</b> ms on your device.</p>
       <p>Out come four maps: depth, current in and out, current sideways, and how unsure it is.</p>
     </section>
 
     <section id="answer" data-step="answer">
       <h2>6. Check the answer</h2>
       <p class="lead">Because we made the beach, we can lift the water off and look.</p>
-      <p>The formula alone was off by <b id="formula-again">–</b>. The network, on the same video, is off by <b id="net-error">–</b>.</p>
+      <p>The formula alone was off by <b id="formula-again">–</b>, or <b id="blend-again">–</b> with neighbors averaged. The network, on the same video, is off by <b id="net-error">–</b>.</p>
+      <p>The red streaks are Lull’s reading too. Compare its map with the real one: it tends to get the main rip and can miss smaller ones.</p>
       <label class="dial">Move the gap in the sandbar <input id="gap" type="range" min="70" max="330" value="235"></label>
       <p role="status" id="wait" data-score hidden></p>
-      <p class="fine">If you move the gap, the water has to settle and be filmed again, so it takes 20 to 30 seconds. The first film comes with the page, so you didn’t have to wait two minutes for it; it was recorded from this same simulation. Depths in the 3D view are stretched six times, and the foam is drawn on for looks.</p>
+      <p class="fine">If you move the gap, the water has to settle and be filmed again, so it takes 20 to 30 seconds. The first film comes with the page, so you didn’t have to wait two minutes for it; it was recorded from this same simulation. Depths in the 3D view are stretched six times, and the foam in it is decoration. Lull’s camera uses the simulation’s own foam.</p>
     </section>
   </div>
 </main>
@@ -113,7 +114,7 @@
     <p>The network never saw these in training. Each pair shows the real seabed, then Lull’s reading. They’re spaced evenly through the test set and not picked for looks. These twelve average <b id="twelve"></b> of error, and all <span data-n="sim.beaches"></span> average <b id="allerr"></b>.</p>
     <div id="unseen"></div>
     <dl id="simscores"></dl>
-    <p class="note">A rip here means water leaving at 0.3 m a second or faster over an area of about 25 by 30 m, and almost none means under 0.15. Lull flags a clip when it reads 0.15 or more.</p>
+    <p class="note">A rip here means water leaving at 0.3 m a second or faster over an area of about 25 by 30 m, and almost none means under 0.15. Lull flags a clip when it reads 0.15 or more. Its currents are rougher than its depths: off by <span id="flowerr"></span> cm a second, when a typical current in these clips is <span id="flowtyp"></span>. Both are root mean squares.</p>
   </article>
 
   <article id="proof">

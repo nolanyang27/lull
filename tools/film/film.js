@@ -2,7 +2,7 @@
 import { World } from "/web/js/world.js";
 import { N, M, makeBeach, makeSea, smooth } from "/web/js/beach.js";
 import { Surf } from "/web/js/model.js";
-import { features, Reader, ROWS, COLS, textbookMap } from "/web/js/read.js";
+import { features, Reader, ROWS, COLS, textbookMap, blend } from "/web/js/read.js";
 import { Ink, Film, scenes as flat, chart, EDGE, SHOWN } from "/web/js/draw.js";
 import * as THREE from "/web/vendor/three.js";
 
@@ -48,7 +48,7 @@ world.setBed(bed);
 world.setGuess(read);
 world.resize(1060, 1080, 1);
 ink.size(1060, 1080, 1);
-const push = () => world.push(field("eta"), surf.froth, field("meanu"), field("meanv"), surf.time);
+const push = () => world.push(field("eta"), surf.froth, surf.time);
 push();
 surf.step(1);
 push();
@@ -60,15 +60,15 @@ const VIEWS = {
 };
 // which picture each part of the video uses, and which step's title and code go beside it
 const PARTS = {
-  top: { view: "glass", title: "#top h1", maps: true },
+  top: { view: "glass", title: "#top h1", maps: true, surface: 3.6 },
   sea: { view: "shore", from: "#sea-step" },
   film: { flat: "film", from: "#film" },
   waves: { flat: "waves", from: "#waves" },
   timing: { flat: "timing", from: "#timing-step" },
   network: { flat: "network", from: "#network" },
-  answer: { view: "glass", title: "#answer h2", maps: true },
-  learn: { extra: "#unseen", title: "#learn h2" },
-  duck: { extra: ".duck", title: "#proof h2" },
+  answer: { view: "glass", title: "#answer h2", maps: true, list: [[0.4, "75 cm", "off, using the formula alone"], [3.2, "41 cm", "with neighbors averaged"], [5.6, "8 cm", "with the network"]] },
+  learn: { extra: "#unseen", title: "#learn h2", list: [[0.4, "2,260", "beaches to learn from"], [5.4, "260", "kept back as a test"], [8.6, "17 cm", "off on average in the test"]] },
+  duck: { extra: ".duck", title: "#proof h2", list: [[9.0, "30 cm", "Lull"], [11.4, "27 cm", "cBathy, the standard method"], [13.6, "56 cm", "a guess with no video"]] },
   end: { view: "shore", title: "#limits h2", link: "lull-rips.vercel.app" },
 };
 let part_ = null,
@@ -84,12 +84,27 @@ function open(name) {
     take(part_.from + " h2", $("#title"));
     take(part_.from + " .code", $("#code"));
   } else take(part_.title, $("#title"));
+  const code = $("#code pre");
+  if (code) {
+    // big enough to read in a small player: no comments, and only the marked line if the rest is long
+    let rows = [...code.querySelectorAll("span")].map((e) => [e.textContent.replace(/ *\/\/.*/, ""), !!e.closest("mark")]);
+    if (Math.max(...rows.map(([s]) => s.length)) > 50) rows = rows.filter(([, key]) => key).map(([s, key]) => [s.trim(), key]);
+    code.replaceChildren(
+      ...rows.map(([s, key]) => Object.assign(document.createElement(key && rows.length > 1 ? "mark" : "span"), { textContent: s })),
+    );
+    code.style.fontSize = Math.min(38, 660 / 0.602 / Math.max(...rows.map(([s]) => s.length))) + "px";
+  }
+  if (part_.list)
+    $("#code").innerHTML = `<dl>${part_.list.map(([, a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join("")}</dl>`;
   if (part_.link) $("#code").innerHTML = `<p class="link">${part_.link}</p>`;
   if (part_.maps || part_.extra) $("#extra").append(store.querySelector(part_.maps ? "#maps" : part_.extra)); // moved, so its canvases keep their pictures
   $("#ink").style.opacity = part_.flat ? 1 : 0;
   $("#sea").style.opacity = part_.view ? 1 : 0;
   world.showGuess(part_.view === "glass");
+  if (part_.surface) world.grow = 0;
 }
+const V0 = V(),
+  V1 = V();
 function frame() {
   const f = ((t * 24) | 0) % 256,
     lines = words.filter((w) => w.part === part_.name);
@@ -99,7 +114,9 @@ function frame() {
     ink.film.show(bytes, f);
     ink.draw(part_.flat, read, 58, 16, f);
   }
+  part_.list?.forEach(([at], k) => ($("#code dl").children[k].style.opacity = t >= at ? 1 : 0));
   if (part_.maps) {
+    $("#extra").style.opacity = part_.surface ? smooth(part_.surface + 1, part_.surface + 2, t) : 1;
     reel.show(bytes, f);
     small.drawImage(reel.el, 0, 0);
   }
@@ -118,9 +135,17 @@ function frame() {
       q = t + (part_.name === "answer" ? 30 : 0),
       swing = g ? Math.sin(q * 0.12) * 60 : t * 1.2;
     world.camera.position.set(p.x + swing, p.y, p.z - (g ? 0 : t * 0.6));
-    world.camera.lookAt(l);
+    V1.copy(l);
+    const sink = part_.surface ? smooth(part_.surface, part_.surface + 2.6, t) : 1; // the video opens on plain water
+    if (sink < 1) {
+      world.camera.position.lerpVectors(V0.copy(VIEWS.shore[0]).setX(8 + t), world.camera.position.clone(), sink);
+      V1.lerpVectors(VIEWS.shore[1], l, sink);
+      world.showGuess(sink > 0.5);
+      if (sink < 0.5) world.grow = 0;
+    }
+    world.camera.lookAt(V1);
     world.camera.updateMatrixWorld();
-    world.glass = g;
+    world.glass = g * smooth(0.02, 0.98, sink);
     world.draw(clock, 1 / 30);
   }
   t += 1 / 30;
@@ -150,4 +175,4 @@ const off = (g) => {
 };
 await document.fonts.load("700 40px Bricolage");
 await document.fonts.ready;
-window.video = { open, frame, skip, facts: { formula: off(formula), net: off(read.depth) } };
+window.video = { open, frame, skip, facts: { formula: off(formula), blended: off(textbookMap(blend(feat))), net: off(read.depth) } };

@@ -1,7 +1,7 @@
 // Ties it together: the worker's sea and readings, the stage, and the steps beside it.
 import { World } from "./world.js";
 import { N, M, WIDTH, makeBeach, makeSea, clamp, smooth } from "./beach.js";
-import { ROWS, COLS, SEG, textbookMap, textbook, period } from "./read.js";
+import { ROWS, COLS, SEG, textbookMap, textbook, blend, period } from "./read.js";
 import { Ink, scenes, chart, best, EDGE, SHOWN } from "./draw.js";
 import * as THREE from "../vendor/three.js";
 
@@ -57,7 +57,8 @@ function error(guess, real) {
 const cm = (v) => `${Math.round(v * 100)} cm`;
 let count = 0;
 function arrive(r) {
-  const formula = textbookMap(r.feat);
+  const formula = textbookMap(r.feat),
+    blended = textbookMap(blend(r.feat));
   read = {
     ...r,
     id: ++count,
@@ -77,9 +78,11 @@ function arrive(r) {
   say(`Lull’s depth is off by ${cm(mine)} on average.`);
   $("#formula-error").textContent = cm(error(formula, read.real));
   $("#formula-again").textContent = $("#formula-error").textContent;
+  $("#blend-again").textContent = $("#blend-error").textContent = cm(error(blended, read.real));
   $("#net-error").textContent = cm(mine);
   $("#ms").textContent = Math.round(r.ms);
   compare();
+  setTimeout(() => scenes.network.prepare(read), 300);
 }
 
 // ---- the picked pixel ----
@@ -114,6 +117,9 @@ $("#gap").onchange = (e) => {
   world.setBed(bed);
   world.setGuess(null);
   waiting = true;
+  read = null;
+  chart($("#m-true"), coarse(bed).subarray(EDGE * COLS), null, SHOWN, COLS);
+  for (const q of ["#net-error", "#formula-error", "#formula-again", "#blend-error", "#blend-again"]) $(q).textContent = "–";
   $("#wait").hidden = false;
   stage.classList.add("waiting");
   say("The sand has moved. Letting the waves settle, sped up.");
@@ -198,7 +204,7 @@ function play(dt) {
   clock = Math.min(clock, newest);
   while (queue.length && (!world.times || world.times[1] < clock)) {
     const f = queue.shift();
-    world.push(f.eta, f.foam, f.um, f.vm, f.time);
+    world.push(f.eta, f.foam, f.time);
   }
 }
 const small = $("#m-film").getContext("2d");

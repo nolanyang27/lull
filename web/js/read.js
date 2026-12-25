@@ -231,6 +231,21 @@ export function textbookMap(feat) {
   return out;
 }
 
+/** The wave timings averaged with those of the eight pixels around, which calms the noise. */
+export function blend(feat) {
+  const out = feat.slice();
+  for (let c = BANDS; c < 3 * BANDS; c++)
+    for (let i = 0; i < ROWS - 1; i++)
+      for (let j = 0; j < COLS; j++) {
+        let sum = 0,
+          count = 0;
+        for (let r = Math.max(0, i - 1); r <= Math.min(ROWS - 2, i + 1); r++)
+          for (let k = Math.max(0, j - 1); k <= Math.min(COLS - 1, j + 1); k++, count++) sum += feat[(c * ROWS + r) * COLS + k];
+        out[(c * ROWS + i) * COLS + j] = sum / count;
+      }
+  return out;
+}
+
 /** Runs the trained network. `spec` lists the tensors in the weight file. */
 export class Reader {
   static async load(wasm, weights, spec) {

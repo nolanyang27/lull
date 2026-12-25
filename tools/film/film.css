@@ -91,6 +91,30 @@ body {
 #extra .duck .cut label {
   display: none;
 }
+#code pre > * {
+  display: block;
+  white-space: pre;
+}
+#code dl {
+  margin: 0;
+  grid-template-columns: 1fr;
+  display: grid;
+  gap: 16px;
+}
+#code dl div {
+  display: grid;
+  grid-template-columns: 190px 1fr;
+  align-items: baseline;
+}
+#code dt {
+  font-size: 56px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+#code dd {
+  margin: 0;
+  font-size: 30px;
+}
 #code .link {
   font-size: 40px;
   font-weight: 650;

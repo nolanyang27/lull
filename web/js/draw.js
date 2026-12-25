@@ -9,6 +9,7 @@ const P = ROWS * COLS,
   SOFT = "rgb(246 241 232 / .72)",
   LINE = "rgb(246 241 232 / .34)",
   YELLOW = "#ffc93c",
+  TANK = "#04080a",
   TEAL = "#83d3da";
 
 const mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
@@ -242,7 +243,11 @@ export const scenes = {
           x1 = X(s + d.t.delay * 2);
         c.fillStyle = "rgb(255 201 60 / .3)";
         c.fillRect(x0, t.y, Math.max(2, x1 - x0), t.h);
-        words(c, `${d.t.delay.toFixed(1)} s later`, x1 + 8, t.y + g.text, YELLOW);
+        const late = `${d.t.delay.toFixed(1)} s later`,
+          half = c.measureText(late).width / 2 + 5;
+        c.fillStyle = TANK;
+        c.fillRect((x0 + x1) / 2 - half, t.y + t.h - g.text - 8, half * 2, g.text + 8);
+        words(c, late, (x0 + x1) / 2, t.y + t.h - 5, YELLOW, "center");
       }
       const say = "The same waves at ";
       words(c, say, t.x, t.y + t.h + g.text + 10);
@@ -275,6 +280,7 @@ export const scenes = {
       return { ...g, w, h };
     },
     prepare(r) {
+      if (r.tiles) return r.tiles; // made once, before anyone gets to this step
       const tile = (map, h, w, crop) => {
         const el = sheet(w, h - crop),
           c = el.getContext("2d"),
@@ -299,7 +305,7 @@ export const scenes = {
         flow = sheet(1, 1);
       chart(depth, r.depth.subarray(EDGE * COLS), null, SHOWN, COLS);
       chart(flow, r.depth.subarray(EDGE * COLS), r.um.subarray(EDGE * COLS), SHOWN, COLS);
-      return { ins, levels, outs: [depth, flow, tile(r.vm, ROWS, COLS, EDGE), tile(r.spread, ROWS, COLS, EDGE)] };
+      return (r.tiles = { ins, levels, outs: [depth, flow, tile(r.vm, ROWS, COLS, EDGE), tile(r.spread, ROWS, COLS, EDGE)] });
     },
     still(c, g, d) {
       const { w, h, pad, top, text } = g,
@@ -344,6 +350,8 @@ export const scenes = {
         link(xs[4] + size, mid(4), x2 - 4, y + out / 2);
         c.imageSmoothingEnabled = true;
         c.drawImage(d.outs[k], x2, y, out, out);
+        c.fillStyle = TANK; // so the name can be read where a line crosses it
+        c.fillRect(x2 + out - c.measureText(name).width - 6, y + out + 2, c.measureText(name).width + 6, text + 3);
         words(c, name, x2 + out, y + out + text + 1, k < 2 ? INK : SOFT, "right");
       });
       words(c, "4 out", x2 + out, y0 - 10, INK, "right");

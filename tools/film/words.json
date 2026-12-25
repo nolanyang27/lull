@@ -7,12 +7,12 @@
  {
   "part": "top",
   "at": 4.2,
-  "text": "Lull works it out by watching the waves. The yellow net is its guess. The brown sand is the real thing."
+  "text": "Lull works it out by watching the waves. The yellow net is its guess. The sand underneath is the real thing."
  },
  {
   "part": "top",
   "at": 11.6,
-  "text": "A gap in the sand can feed a rip current, in red. Rips are thought to drown more than 100 people a year in the United States."
+  "text": "It reads the current too. Red is a rip, heading out to sea. Rips are thought to drown more than 100 people a year in the United States."
  },
  {
   "part": "sea",
@@ -57,7 +57,7 @@
  {
   "part": "timing",
   "at": 14.2,
-  "text": "Do that everywhere and you get the map on the right. It’s off by 75 centimeters, because waves on a beach are messier than the formula expects."
+  "text": "Do that everywhere and you get the map on the right. It’s off by 75 centimeters. Averaging each pixel with its neighbors gets that to 41."
  },
  {
   "part": "network",
@@ -72,12 +72,12 @@
  {
   "part": "answer",
   "at": 0.4,
-  "text": "On this beach, that cuts the error from 75 centimeters to 8."
+  "text": "On this beach, that brings the error down to 8 centimeters."
  },
  {
   "part": "answer",
   "at": 6.4,
-  "text": "And it found the main rip without ever seeing the bottom."
+  "text": "And it found the main rip, though it can miss smaller ones."
  },
  {
   "part": "learn",

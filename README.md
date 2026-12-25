@@ -12,8 +12,8 @@ The page goes through the algorithm in order, with live data and the code for ea
 2. **Film.** A pretend camera films it: 40 pixels across, two frames a second, no depth anywhere (`Camera` in `web/js/read.js`).
 3. **Waves.** A Fourier transform splits each pixel's flicker into ten groups of waves (`features`).
 4. **Timing.** Waves slow down in shallow water. Comparing neighbouring pixels gives the delay, the delay gives the speed, and the speed gives a rough depth (`textbook`).
-5. **Network.** On the page's beach that formula alone is off by about 75 cm. A small U-Net weighs all the timings together and gets to 8 or 9 cm (`Reader`).
-6. **Answer.** The reading is drawn over the real seabed. Move the gap in the sandbar and it starts again.
+5. **Network.** On the page's beach that formula alone is off by about 75 cm, or 41 cm if each pixel's timing is averaged with its neighbours'. A small U-Net weighs all the timings together and gets to 8 or 9 cm (`Reader`).
+6. **Answer.** The seabed and the rips it read are drawn over the real sand. Move the gap in the sandbar and it starts again.
 
 This matters because a gap in a sandbar can feed a rip current, and nobody on the beach can see the gap. The network was trained only on simulated beaches. We then tested it on tower video of a real beach that had been surveyed on the same day.
 
@@ -30,17 +30,17 @@ npm test           # wave physics, and the page's network against PyTorch (about
 
 ## How it works
 
-**The sea** (`sim/surf.c`). An extended Boussinesq model based on Madsen and Sørensen (1992) on a 2.5 m grid: WENO reconstruction, an HLL Riemann solver, third-order Runge-Kutta steps, wetting and drying after Audusse et al. (2004), and an eddy viscosity for breaking waves in the spirit of Kennedy et al. (2000). Nothing in the solver mentions a rip. Currents form wherever the bar is lower than its surroundings, and a test checks that filling the gap in weakens the one that was there. Foam on the page is a drawing aid: it is thick where waves have kept breaking over the last few minutes, faint where they seldom do, and fades over 15 seconds (`linger` in `web/js/model.js`). The same file is compiled to WebAssembly for the page and to a shared library for making training data.
+**The sea** (`sim/surf.c`). An extended Boussinesq model based on Madsen and Sørensen (1992) on a 2.5 m grid: WENO reconstruction, an HLL Riemann solver, third-order Runge-Kutta steps, wetting and drying after Audusse et al. (2004), and an eddy viscosity for breaking waves in the spirit of Kennedy et al. (2000). Nothing in the solver mentions a rip. Currents form wherever the bar is lower than its surroundings, and a test checks that filling the gap in weakens the one that was there. The camera sees the solver's own foam. The foam in the page's 3D view is a separate drawing aid: it is thick where waves have kept breaking over the last few minutes, faint where they seldom do, and fades over 15 seconds (`linger` in `web/js/model.js`). The same file is compiled to WebAssembly for the page and to a shared library for making training data.
 
 **The camera** (`sim/beach.py`, `web/js/read.js`). A pretend camera turns the slope and foam of the water into brightness, with random position, light, contrast and noise. The network never sees the height of the water.
 
-**The features** (`sim/features.py`). For ten bands of wave period between about 5 and 17 seconds, Lull takes the power at each pixel and the cross-spectrum with its neighbours. The angle of the cross-spectrum says how fast waves are moving, and waves slow down as the water gets shallower.
+**The features** (`sim/features.py`). For ten bands of wave period between about 5 and 18 seconds, Lull takes the power at each pixel and the cross-spectrum with its neighbours. The angle of the cross-spectrum says how fast waves are moving, and waves slow down as the water gets shallower.
 
 **The network** (`sim/net.py`). A small U-Net with 659,372 weights. It outputs depth, an uncertainty, and the current along and across the beach. The page runs it with a hand-written WebAssembly kernel (`sim/net.c`), which a test compares with PyTorch.
 
 ## Results
 
-**On 260 simulated beaches kept out of training** (780 clips), the average depth error is 17 cm. Guessing from the distance to the waterline, with no video, gives 74 cm. Of the 330 clips with a rip (0.3 m/s or more over 25 by 30 m), 98% were flagged, and so were 5% of the 237 clips with almost no outward current. 213 clips fell in between and are left out of those two numbers. Half of the rips were placed within 14 m of the strongest outflow, and 62% within 30 m.
+**On 260 simulated beaches kept out of training** (780 clips), the average depth error is 17 cm. Guessing from the distance to the waterline, with no video, gives 74 cm. Of the 330 clips with a rip (0.3 m/s or more over 25 by 30 m), 98% were flagged, and so were 5% of the 237 clips with almost no outward current. 213 clips fell in between and are left out of those two numbers. Half of the rips were placed within 14 m of the strongest outflow, and 62% within 30 m. The current is rougher than the depth: its error is 0.06 m/s where a typical current is 0.09 m/s (both root mean squares).
 
 **On the real beach at Duck, 16 November 2015** (1,416 grid points, compared with a survey from the same day; Lull reads the video in clips of about four minutes, each one straight and mirrored, and averages them):
 

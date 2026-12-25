@@ -189,7 +189,8 @@ header {
   line-height: 1.25;
   margin-top: 8px;
 }
-.waiting #m-net {
+.waiting #m-net,
+.waiting #m-film {
   opacity: 0.25;
 }
 #steps {

@@ -167,6 +167,8 @@ row($("#simscores"), [
     `between the rip’s strongest point and where Lull put it, in the middle case. ${pc(s.within30)} were within 30 m.`,
   ],
 ]);
+$("#flowerr").textContent = Math.round(s.current_rmse * 100);
+$("#flowtyp").textContent = Math.round(s.current_spread * 100);
 $("#small").textContent =
   `The scores use ${d.score.points.toLocaleString("en-US")} grid points, and only ${low.points} of them are in that shallow band. Counting just the ${low.sure} of those that the standard method is sure about, it’s ${cm(low.lull)} against ${cm(low.cbathy)}. On a second recording, made two days after the survey, Lull was off by ${cm(d.score["two days later"].mae)}.`;
 for (const e of document.querySelectorAll("[data-n]"))

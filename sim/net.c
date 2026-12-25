@@ -36,8 +36,9 @@ EXPORT(conv3) void conv3(const float *R x, float *R y, const float *R w, const f
       for (int r = 0; r < h; r++) {
         const float *R p0 = pad + i * ps + r * s, *R p1 = p0 + s, *R p2 = p1 + s; float *R t = q + r * wd;
         for (int k = 0; k < wd; k++)
-          t[k] += f[0] * p0[k] + f[1] * p0[k + 1] + f[2] * p0[k + 2] + f[3] * p1[k] + f[4] * p1[k + 1] + f[5] * p1[k + 2]
-                + f[6] * p2[k] + f[7] * p2[k + 1] + f[8] * p2[k + 2];
+          t[k] += f[0] * p0[k] + f[1] * p0[k + 1] + f[2] * p0[k + 2] +
+                  f[3] * p1[k] + f[4] * p1[k + 1] + f[5] * p1[k + 2] +
+                  f[6] * p2[k] + f[7] * p2[k + 1] + f[8] * p2[k + 2];
       }
     }
   }

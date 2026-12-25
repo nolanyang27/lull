@@ -1,4 +1,4 @@
-// Off the main thread: moves the sea, films it, and reads the film every 32 seconds.
+// Off the main thread: moves the sea, films it, and reads the film once two minutes are in.
 import { N, M, SHORE, makeBeach, makeSea } from "./beach.js";
 import { Surf, DT } from "./model.js";
 import { Camera, Reader, features, ROWS, COLS } from "./read.js";
@@ -10,7 +10,7 @@ let surf,
   speed = 1,
   last = 0,
   owed = 0,
-  lastRead = 0,
+  done = false, // whether this beach has been read
   restart = Infinity,
   fresh = -Infinity; // when the average current was last started again
 const cam = new Camera(),
@@ -32,14 +32,12 @@ function frame() {
 }
 function film() {
   cam.shoot(surf.read("eta", new Float32Array(P)), surf.read("foam", new Float32Array(P)), bed);
-  if (cam.count < 256 && cam.count % 4 === 0) postMessage({ seconds: cam.count / 2 });
-  if (cam.count >= 256 && cam.count - lastRead >= 64) {
-    lastRead = cam.count;
-    look();
-  }
+  if (cam.count >= 256) look();
+  else if (cam.count % 4 === 0) postMessage({ seconds: cam.count / 2 });
 }
 function look() {
   if (!reader) return;
+  done = true;
   const clip = cam.clip(),
     t = performance.now(),
     feat = features(clip),
@@ -56,21 +54,21 @@ function tick() {
   const now = performance.now();
   owed = Math.min(owed + ((now - last) / 1000) * speed, 0.25 * speed + DT);
   last = now;
-  let done = 0;
+  let steps = 0;
   while (owed >= DT && performance.now() - now < 45) {
     surf.step(1);
     owed -= DT;
-    done++;
+    steps++;
     if (surf.time > restart) {
       surf.x.average(); // forget the current of the beach before
       restart = Infinity;
       fresh = surf.time;
       cam.clear();
-      lastRead = 0;
+      done = false;
     }
-    if (restart === Infinity && Math.round(surf.time / DT) % 4 === 0) film();
+    if (!done && restart === Infinity && Math.round(surf.time / DT) % 4 === 0) film();
   }
-  if (done) frame();
+  if (steps) frame();
   setTimeout(tick, speed > 1 ? 4 : speed ? 12 : 200);
 }
 const early = []; // messages that came before the sea was ready
@@ -88,7 +86,7 @@ const answer = (m) => {
   }
   if (m.beach || m.sea) {
     cam.clear();
-    lastRead = 0;
+    done = false;
   }
 };
 onmessage = ({ data }) => early.push(data);
@@ -119,7 +117,6 @@ try {
     get("data/net.json", "json"),
   ]);
   reader = await Reader.load(w, b, j);
-  lastRead = cam.count;
   look();
 } catch (e) {
   postMessage({ error: String(e) });
