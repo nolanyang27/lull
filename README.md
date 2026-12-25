@@ -2,6 +2,8 @@
 
 Lull shows you a rip current from the inside, then tries to find one from the surface.
 
+**Try it: [lull-rips.vercel.app](https://lull-rips.vercel.app)**
+
 Open the page and you are standing on a beach. Two patches of white water, a calm strip between them, and one question: where would you swim? Tap the calm strip and the water carries you out to sea. The sea then turns to glass, and you can see why: waves push water over a sandbar, and it drains back out through the gap. After that you get three new beaches and have to find the rip yourself.
 
 The second half is about the seabed. A rip is shaped by sand nobody on the beach can see. Lull films its own sea twice a second, measures how each wave travels between pixels, and passes that to a neural network that estimates the depth and the current. The network was trained only on simulated beaches. We then tested it on tower video of a real beach that had been surveyed on the same day.
