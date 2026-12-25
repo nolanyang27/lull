@@ -7,7 +7,7 @@ LINES = [
     ("hero", 5.4, "Where would you swim?"),
     ("drop", 0.6, "The calm strip looks like the easy choice. So get in, and just float."),
     ("drop", 6.2, "You haven’t swum a stroke."),
-    ("drop", 9.4, "Two minutes later, you’re {far} meters from the beach."),
+    ("drop", 9.4, "Two minutes later, you’re more than {far} meters from the beach."),
     ("under", 0.6, "That’s a rip current. To see why it’s there, look through the water."),
     ("under", 7.4, "Waves break on the sandbar and push water toward the beach."),
     ("under", 12.2, "It has to get back out, so it drains through the gap."),
@@ -48,8 +48,8 @@ def main(facts, out):
         for k, ((a, text), b) in enumerate(zip(rows, ends)):
             g.write(f"{k + 1}\n{stamp(a, ',')} --> {stamp(b, ',')}\n{text}\n\n")
     with open(out + "/captions.ass", "w") as g:
-        g.write("[Script Info]\nPlayResX: 1920\nPlayResY: 1080\nWrapStyle: 2\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, OutlineColour, BackColour, Bold, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV\n"
-                "Style: C,Bricolage Grotesque,40,&H00E8F1F6,&H400A0804,&H400A0804,0,3,12,0,2,80,80,34\n\n[Events]\nFormat: Layer, Start, End, Style, Text\n")
+        g.write("[Script Info]\nPlayResX: 1920\nPlayResY: 1080\nWrapStyle: 0\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, OutlineColour, BackColour, Bold, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV\n"
+                "Style: C,Bricolage Grotesque,56,&H00E8F1F6,&H400A0804,&H400A0804,0,3,14,0,2,640,60,44\n\n[Events]\nFormat: Layer, Start, End, Style, Text\n")
         for (a, text), b in zip(rows, ends):
             g.write(f"Dialogue: 0,{stamp(a, '.')[1:-1]},{stamp(b, '.')[1:-1]},C,{text}\n")
     fast = 0
