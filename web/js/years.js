@@ -256,8 +256,8 @@ function draw(now) {
   spin += (turn - spin) * (1 - Math.exp(-dt * 3));
   // stand far enough back that the whole block fits, whatever the window's shape
   const [x, y, z] = coast.eye,
-    side = W > 900 ? 0.2 : 0,
-    fit = Math.max(coast.wide * 1.16, coast.long * 1.35 * camera.aspect) * coast.reach,
+    side = W > 900 && canvas.closest(".hold") ? 0.2 : 0, // make room for the words
+    fit = Math.max(coast.wide * 1.16, coast.long * 1.35 * camera.aspect) * (side || W < 900 ? coast.reach : 1.12),
     dist = fit / 2 / Math.tan((15 * Math.PI) / 180) / Math.min(camera.aspect, 1.9),
     a = Math.atan2(x, z) + spin + (still ? 0 : Math.sin(now / 9000) * 0.05),
     flat = Math.hypot(x, z),

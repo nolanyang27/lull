@@ -65,7 +65,7 @@ function arrange() {
     labels.push(["cm of average depth error", 0, head + tall + 48]);
     return head + tall + 58;
   }
-  const n = small ? 14 : 30,
+  const n = small ? 14 : W < 1000 ? 22 : 30,
     s = W / n;
   let y = 0;
   places.forEach((name, p) => {

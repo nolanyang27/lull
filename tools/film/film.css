@@ -75,13 +75,14 @@ body {
 }
 .learn #curve,
 .learn .lesson label,
-.learn .lesson details {
+.learn .lesson details,
+.learn .lesson .fine {
   display: none;
 }
 .wall #wall {
   position: absolute;
   left: 56px;
-  top: 150px;
+  top: 110px;
   width: 948px;
 }
 #code #date {

@@ -23,6 +23,7 @@ const reader = await Reader.load(
 const coarse = (a) => Float32Array.from({ length: ROWS * COLS }, (_, n) => a[((n / COLS) | 0) * 2 * M + (n % COLS) * 4]),
   field = (f) => surf.read(f, new Float32Array(P)),
   store = $("#store"),
+  numbers = await get("/web/data/numbers.json", "json"),
   part = (a) => a.subarray(EDGE * COLS);
 /** Everything about one beach: its sand, a sea in motion, two minutes of film, and Lull's reading of it. */
 async function visit(id) {
@@ -37,6 +38,7 @@ async function visit(id) {
     read = { ...reader.run(feat, ROWS, COLS, inside), feat, inside, video, id, real: coarse(sand), fine: sand, period: PLACES[id].sea?.period ?? 10 };
   return { id, sand, start, info, sea, read };
 }
+for (const e of store.querySelectorAll("h2 [data-n]")) e.textContent = e.dataset.n.split(".").reduce((o, k) => o[k], numbers).toLocaleString("en-US");
 const beaches = {};
 for (const id of Object.keys(PLACES)) beaches[id] = await visit(id);
 let here;
@@ -109,6 +111,8 @@ async function open(name) {
     take(part_.from + " .code", $("#code"));
   } else take(part_.title, $("#title"));
   if (part_.code) take(part_.code, $("#code"));
+  const h = $("#title h2");
+  if (h) h.innerHTML = h.innerHTML.replace(/^\d\. /, ""); // the steps are numbered on the page only
   const code = $("#code pre");
   if (code) {
     // big enough to read in a small player: no comments, and only the marked line if the rest is long
