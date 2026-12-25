@@ -1,0 +1,97 @@
+/* The page's two halves, set for a 1920 by 1080 video. */
+* {
+  transition: none !important;
+}
+body {
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: 860px 1060px;
+}
+#left {
+  padding: 74px 64px 70px 76px;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 38px;
+}
+#title h1 {
+  font-size: 108px;
+}
+#title h2 {
+  font-size: 76px;
+  margin: 0;
+}
+#code .code {
+  max-width: none;
+}
+#code pre {
+  font-size: 20px;
+  padding: 22px 24px;
+}
+#code figcaption {
+  font-size: 18px;
+  margin-top: 8px;
+}
+#code a {
+  text-decoration: none;
+}
+#cap {
+  font-size: 44px;
+  line-height: 1.24;
+  font-weight: 550;
+  min-height: 5.05em;
+  text-wrap: pretty;
+}
+#stage {
+  position: relative;
+  height: 1080px;
+}
+#stage #extra {
+  position: absolute;
+  inset: 0;
+}
+#extra #maps {
+  bottom: 44px;
+  opacity: 1;
+}
+#extra #maps figcaption {
+  font-size: 20px;
+}
+#extra #unseen {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 66px 60px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px 34px;
+}
+#extra #unseen canvas {
+  aspect-ratio: 0.76;
+}
+#extra #unseen figcaption {
+  font-size: 19px;
+}
+#extra .duck {
+  position: absolute;
+  inset: 0;
+  padding: 50px 50px;
+  gap: 24px;
+  align-content: center;
+}
+#extra .duck figcaption {
+  font-size: 19px;
+}
+#extra .duck .cut {
+  padding: 0;
+}
+#extra .duck .cut canvas {
+  height: 420px;
+}
+#extra .duck .cut label {
+  display: none;
+}
+#code .link {
+  font-size: 40px;
+  font-weight: 650;
+}

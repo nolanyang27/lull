@@ -12,7 +12,7 @@ The page goes through the algorithm in order, with live data and the code for ea
 2. **Film.** A pretend camera films it: 40 pixels across, two frames a second, no depth anywhere (`Camera` in `web/js/read.js`).
 3. **Waves.** A Fourier transform splits each pixel's flicker into ten groups of waves (`features`).
 4. **Timing.** Waves slow down in shallow water. Comparing neighbouring pixels gives the delay, the delay gives the speed, and the speed gives a rough depth (`textbook`).
-5. **Network.** On the page's beach that formula alone is off by about 75 cm. A small U-Net weighs all the timings together and gets to about 9 cm (`Reader`).
+5. **Network.** On the page's beach that formula alone is off by about 75 cm. A small U-Net weighs all the timings together and gets to 8 or 9 cm (`Reader`).
 6. **Answer.** The reading is drawn over the real seabed. Move the gap in the sandbar and it starts again.
 
 This matters because a gap in a sandbar can feed a rip current, and nobody on the beach can see the gap. The network was trained only on simulated beaches. We then tested it on tower video of a real beach that had been surveyed on the same day.
@@ -72,7 +72,7 @@ cd sim && python3 results.py ../net.pt SIMS && python3 export.py ../net.pt
 cd .. && node tools/start.mjs && python3 tools/readme.py
 ```
 
-You need NumPy, SciPy, PyTorch, h5py and a C compiler. The Duck data comes from the [cBathy Toolbox](https://github.com/Coastal-Imaging-Research-Network/cBathy-Toolbox) and is not copied here, apart from the small maps and the photo in `web/data`. `build.sh` rebuilds the WebAssembly, `tools/quote.mjs` copies the code shown on the page out of the source files, and `sim/unseen.py` writes the twelve test beaches.
+You need NumPy, SciPy, PyTorch, h5py and a C compiler. The Duck data comes from the [cBathy Toolbox](https://github.com/Coastal-Imaging-Research-Network/cBathy-Toolbox) and is not copied here, apart from the small maps and the photo in `web/data`. `build.sh` rebuilds the WebAssembly, `tools/quote.mjs` copies the code shown on the page out of the source files, `sim/unseen.py` writes the twelve test beaches, and `tools/film` makes the video.
 
 ## Sources
 

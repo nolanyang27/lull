@@ -1,0 +1,112 @@
+[
+ {
+  "part": "top",
+  "at": 0.4,
+  "text": "You can’t see the bottom of the sea from the beach."
+ },
+ {
+  "part": "top",
+  "at": 4.2,
+  "text": "Lull works it out by watching the waves. The yellow net is its guess. The brown sand is the real thing."
+ },
+ {
+  "part": "top",
+  "at": 11.6,
+  "text": "A gap in the sand can feed a rip current, in red. Rips are thought to drown more than 100 people a year in the United States."
+ },
+ {
+  "part": "sea",
+  "at": 0.4,
+  "text": "First we need a beach where we know the answer, so the code makes one. It’s 30,720 squares of water, each passing water to the next."
+ },
+ {
+  "part": "sea",
+  "at": 10.4,
+  "text": "Nothing in the code mentions a rip. One forms anyway, at the gap in the sandbar."
+ },
+ {
+  "part": "film",
+  "at": 0.4,
+  "text": "Then a pretend camera films it: forty pixels across, in black and white."
+ },
+ {
+  "part": "film",
+  "at": 6.6,
+  "text": "From here on, this tiny video is all Lull gets. The depth isn’t in it."
+ },
+ {
+  "part": "waves",
+  "at": 0.4,
+  "text": "Take one pixel. It flickers as the waves go by."
+ },
+ {
+  "part": "waves",
+  "at": 5.0,
+  "text": "A Fourier transform sorts that flicker into ten groups, from long swell to short chop."
+ },
+ {
+  "part": "timing",
+  "at": 0.4,
+  "text": "Here’s the trick. Waves slow down in shallow water."
+ },
+ {
+  "part": "timing",
+  "at": 5.0,
+  "text": "The next pixel in sees the same wave 0.8 seconds later. The delay gives the speed, and the speed gives the depth."
+ },
+ {
+  "part": "timing",
+  "at": 14.2,
+  "text": "Do that everywhere and you get the map on the right. It’s off by 75 centimeters, because waves on a beach are messier than the formula expects."
+ },
+ {
+  "part": "network",
+  "at": 0.4,
+  "text": "So a neural network looks at every pixel’s timing together. 52 maps go in."
+ },
+ {
+  "part": "network",
+  "at": 7.4,
+  "text": "It weighs them at three sizes. Four maps come out: depth, two directions of current, and how unsure it is."
+ },
+ {
+  "part": "answer",
+  "at": 0.4,
+  "text": "On this beach, that cuts the error from 75 centimeters to 8."
+ },
+ {
+  "part": "answer",
+  "at": 6.4,
+  "text": "And it found the main rip without ever seeing the bottom."
+ },
+ {
+  "part": "learn",
+  "at": 0.4,
+  "text": "It learned on 2,260 beaches that don’t exist."
+ },
+ {
+  "part": "learn",
+  "at": 5.4,
+  "text": "We kept 260 more away from it as a test. On those, its depth is off by 17 centimeters on average."
+ },
+ {
+  "part": "duck",
+  "at": 0.4,
+  "text": "Then a real one: Duck, North Carolina. The Army Corps measured the seabed there the same day the waves were filmed."
+ },
+ {
+  "part": "duck",
+  "at": 9.0,
+  "text": "Lull was off by 30 centimeters. The standard method gets 27."
+ },
+ {
+  "part": "duck",
+  "at": 15.6,
+  "text": "It wasn’t a blind test, because early scores here helped us fix the pretend cameras. But the network never trained on a real beach."
+ },
+ {
+  "part": "end",
+  "at": 0.4,
+  "text": "It can’t tell you a beach is safe, and it hasn’t read a real rip yet. That’s the next test."
+ }
+]

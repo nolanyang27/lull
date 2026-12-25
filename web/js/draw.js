@@ -144,7 +144,7 @@ function plan(w, h) {
     w,
     top,
     small,
-    text: w < 560 ? 12.5 : 15,
+    text: w < 560 ? 12.5 : clamp(w / 52, 15, 20),
     left: { x: pad, y: top, w: small, h: small },
     right: { x: w - pad - small, y: top, w: small, h: small },
   };
