@@ -19,7 +19,7 @@ npm test           # wave physics, and the page's network against PyTorch
 
 ## How it works
 
-**The sea** (`sim/surf.c`). An extended Boussinesq model based on Madsen and Sørensen (1992) on a 2.5 m grid: WENO reconstruction, an HLL Riemann solver, third-order Runge-Kutta steps, wetting and drying after Audusse et al. (2004), and an eddy viscosity for breaking waves in the spirit of Kennedy et al. (2000). Nothing in the solver mentions a rip. Currents form wherever the bar is lower than its surroundings, and a test checks that filling the gap in weakens the one that was there. The same file is compiled to WebAssembly for the page and to a shared library for making training data.
+**The sea** (`sim/surf.c`). An extended Boussinesq model based on Madsen and Sørensen (1992) on a 2.5 m grid: WENO reconstruction, an HLL Riemann solver, third-order Runge-Kutta steps, wetting and drying after Audusse et al. (2004), and an eddy viscosity for breaking waves in the spirit of Kennedy et al. (2000). Nothing in the solver mentions a rip. Currents form wherever the bar is lower than its surroundings, and a test checks that filling the gap in weakens the one that was there. Foam on the page is a drawing aid: it is thickest where waves have kept breaking over the last few minutes, and fades over 15 seconds (`linger` in `web/js/model.js`). The same file is compiled to WebAssembly for the page and to a shared library for making training data.
 
 **The camera** (`sim/beach.py`, `web/js/read.js`). A pretend camera turns the slope and foam of the water into brightness, with random position, light, contrast and noise. The network never sees the height of the water.
 

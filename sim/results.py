@@ -46,12 +46,8 @@ out = dict(sim=sim)
 rows = slice(12, 97); xs = duck.XS[rows]; ys = np.arange(0, 1001, 10.0)
 sx, sy, z, tide, _ = duck.survey(); cx, cy, ch, _ = duck.cbathy()
 P = np.stack(np.meshgrid(ys, xs, indexing="xy"), -1)
-q = lambda a: np.where(np.isfinite(a), np.round(np.nan_to_num(a) * 100), -9999).astype(int).ravel().tolist()
-truth = Grid((sy, sx), tide - z, bounds_error=False)(P); std = Grid((cy, cx), ch, bounds_error=False)(P)
-v = duck.video("nov16"); o = read(net, v)
-score = compare(o[0])
 
-# What you would guess without the video: the average simulated beach, lined up with the real waterline.
+# What you would guess without the video: the average simulated beach, lined up with the waterline.
 T = load(tr[::4])[1][::3, 0].astype(float)
 prof = [[] for _ in range(100)]
 for d in T:
@@ -61,10 +57,19 @@ for d in T:
             for i in range(EDGE, shore[0]):
                 prof[shore[0] - i].append(d[i, j])
 prof = np.array([np.mean(c) if len(c) > 50 else np.nan for c in prof])
+plain = lambda away: np.interp(away, np.arange(100)[np.isfinite(prof)], prof[np.isfinite(prof)])
+dry = Y[:, 0] < 0.1; first = np.where(dry.any(1), dry.argmax(1), Y.shape[2])
+blind = plain(np.maximum(first[:, None, :] - np.arange(Y.shape[2])[None, :, None], 0))
+sim["no video"] = float(np.abs(blind - Y[:, 0])[wet].mean())
+q = lambda a: np.where(np.isfinite(a), np.round(np.nan_to_num(a) * 100), -9999).astype(int).ravel().tolist()
+truth = Grid((sy, sx), tide - z, bounds_error=False)(P); std = Grid((cy, cx), ch, bounds_error=False)(P)
+v = duck.video("nov16"); o = read(net, v)
+score = compare(o[0])
+
 line = np.array([sx[np.where(tide - z[j] > 0.1)[0][0]] for j in range(len(sy))])
 away = (duck.XS[:96, None] - np.interp(duck.YS[:200], sy, line)[None]) / 5
-score["no video"] = compare(np.interp(away, np.arange(100)[np.isfinite(prof)], prof[np.isfinite(prof)]))["lull"]
-print(json.dumps(score, indent=1))
+score["no video"] = compare(plain(away))["lull"]
+print(json.dumps(score, indent=1), sim["no video"])
 g = lambda f: Grid((duck.YS[:200], duck.XS[:96][::-1]), f[::-1].T, bounds_error=False)(P)
 frame = v[900][rows][:, 50:151]
 k = distance_transform_edt(~(frame > 0), return_distances=False, return_indices=True); frame = frame[tuple(k)]

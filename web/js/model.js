@@ -36,7 +36,6 @@ export class Surf {
     this.froth = new Float32Array(N * M);
     this.now = new Float32Array(N * M);
     this.often = new Float32Array(N * M);
-    this.out = new Float32Array(N * M);
   }
   bed(d, fresh) {
     for (let i = 0; i < N; i++) this.depth.set(d.subarray(i * M, i * M + M), this.O + i * this.S);
@@ -65,19 +64,17 @@ export class Surf {
   }
   /**
    * Foam to draw. Fresh foam fades over fifteen seconds or so, and a thin lace stays
-   * wherever waves have kept breaking, as it does on a real sandbar. For the picture only,
-   * foam is thinned in the outgoing current so that the gap can be seen.
+   * wherever waves have kept breaking, as it does on a real sandbar. Foam that has
+   * drifted to where waves seldom break is drawn faint. For the picture only.
    */
   linger(seconds) {
     const keep = Math.exp(-seconds / 15),
       f = this.read("foam", this.now),
       often = this.read("breaking", this.often),
-      out = this.read("meanu", this.out),
       s = this.froth;
     for (let n = 0; n < s.length; n++) {
-      const g = smooth(0.13, 0.36, often[n]),
-        thin = 1 - 0.9 * smooth(0.12, 0.4, -out[n]);
-      s[n] = Math.max(f[n] * (0.2 + 0.8 * g) * thin, s[n] * keep * Math.sqrt(thin), 0.7 * g * thin);
+      const g = smooth(0.13, 0.36, often[n]);
+      s[n] = Math.max(f[n] * (0.12 + 0.88 * g), s[n] * keep, 0.7 * g);
     }
     return s;
   }

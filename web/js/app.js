@@ -72,7 +72,7 @@ const metres = (x) => Math.max(0, Math.round(x)),
 
 function chosen(x, y) {
   const y0 = ((y % WIDTH) + WIDTH) % WIDTH;
-  x = clamp(x, SHORE - 140, SHORE - 12);
+  x = clamp(x, SHORE - 180, SHORE - 12);
   drop([{ x, y: y0, plan: "drift", kind: "you", name: "You" }], "hero");
   run.start = SHORE - x;
   $("#stakes").hidden = true;
@@ -97,7 +97,9 @@ function judge(p) {
     text =
       moved < -8
         ? `${trip}. The waves were pushing you in. White water can knock you over, but it was heading for the beach.`
-        : `${trip}. You drifted about, but not out to sea.`;
+        : moved > 12
+          ? `${trip}. You were drifting out, but slowly.`
+          : `${trip}. You drifted about, but not out to sea.`;
   if (!text) return;
   run.over = true;
   setSpeed(1);
@@ -152,7 +154,7 @@ function race(people) {
         Math.max(1, mine.length - back.length);
     count[plan] = back.length;
     $(`#race [data-plan=${plan}] span`).textContent =
-      `${back.length} of ${EACH} back` + (back.length < EACH ? `, rest ${metres(out)} m out` : "");
+      `${back.length} of ${EACH} back` + (back.length < EACH ? `, rest ${metres(out)} m out` : "");
   }
   $("#go").textContent = `${clockText(t)} of 5:00`;
   if (t < 300) return;
@@ -160,8 +162,9 @@ function race(people) {
   setSpeed(1);
   $("#go").disabled = false;
   $("#go").textContent = "Run it again";
+  $("#out .lead").hidden = true; // makes room for the result
   $("#verdict").innerHTML =
-    `<b>Float first. Then swim sideways if you can.</b> This time ${count.in} of the ${EACH} who fought the current got back in five minutes, against ${count.along} of the ${EACH} who went sideways. ${count.drift ? "" : "Nobody who floated got back by then. "}Floating saves your strength until help comes or the current lets go.`;
+    `<b>Float first. Then swim sideways if you can.</b> This time ${count.in} of the ${EACH} who fought the current got back in five minutes, against ${count.along} of the ${EACH} who went sideways. ${count.drift ? "" : "Nobody who floated got back by then. "}These are only points in a current, so they can’t show the reason to float: it saves your strength until help comes.`;
 }
 
 // ---- find the rip on beaches you haven't seen ----
@@ -181,8 +184,9 @@ function nextBeach() {
   game.round++;
   clear();
   const old = beach.channels[0].y;
+  const reach = innerWidth < innerHeight * 0.9 ? 34 : 62; // keep it on the screen
   let y = old;
-  while (Math.abs(y - old) < 35) y = 138 + Math.random() * 124;
+  while (Math.abs(y - old) < reach * 0.56) y = 200 + (Math.random() * 2 - 1) * reach;
   sail(
     { y, wide: 26 + Math.random() * 9, deep: 1.1, skew: Math.random() * 0.3 - 0.15 },
     1 + Math.random() * 0.2,
@@ -216,12 +220,15 @@ function answer(p) {
     for (let j = -10; j <= 10; j++)
       here = Math.min(here, latest.um[i * M + ((((Math.round(p.y / DX) + j) % M) + M) % M)]);
   drop([{ x: p.x, y: p.y, plan: "drift", kind: "you", name: "Your pick" }], "spot");
-  const right = here < 0.6 * peak;
+  const close = Math.abs(off) < 50,
+    right = close ? here < 0.6 * peak : here < 0.8 * peak;
   game.found += right;
   $("#spotsay").textContent =
-    (right
-      ? `Yes. This rip peaks at ${(-peak).toFixed(1)} m a second.`
-      : `${Math.abs(off) < 55 ? "Close" : "Not there"}. The rip is ${metres(Math.abs(off))} m to the ${off > 0 ? "left" : "right"}.`) +
+    (right && !close
+      ? `Yes, water leaves there too. The main rip is ${metres(Math.abs(off))} m to the ${off > 0 ? "left" : "right"}.`
+      : right
+        ? `Yes. This rip peaks at ${(-peak).toFixed(1)} m a second.`
+        : `${Math.abs(off) < 55 ? "Close" : "Not there"}. The rip is ${metres(Math.abs(off))} m to the ${off > 0 ? "left" : "right"}.`) +
     (game.round === 3 ? ` You found ${game.found} of 3.` : "");
   $("#next").textContent = game.round === 3 ? "Play again" : "Next beach";
   $("#next").hidden = false;
@@ -337,7 +344,7 @@ const shots = {
   ],
   spot: [
     [V(0, 66, 90), V(0, 0, -61), 0],
-    [V(0, 128, 168), V(0, -34, -36), 0],
+    [V(0, 142, 186), V(0, -40, -34), 0],
   ],
   under: [
     [V(-205, 170, 165), V(-62, -30, -92), 1],

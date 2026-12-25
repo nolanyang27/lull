@@ -145,7 +145,7 @@ row($("#scores"), [
   ],
   [
     cm(L["mae 0.5-2 m"]),
-    `in water shallower than 2 m. The standard method gets ${cm(C["mae 0.5-2 m"])} there.`,
+    `in water between half a meter and 2 m deep. The standard method gets ${cm(C["mae 0.5-2 m"])} there.`,
   ],
   [
     "0",
@@ -155,7 +155,7 @@ row($("#scores"), [
 row($("#simscores"), [
   [
     cm(s.mae),
-    `average depth error. Always guessing each beach’s average depth would be off by ${cm(s.flat)}.`,
+    `average depth error. Guessing from the distance to the waterline, with no video, gives ${cm(s["no video"])}.`,
   ],
   [
     pc(s.found),
@@ -167,7 +167,7 @@ row($("#simscores"), [
   ],
 ]);
 $("#small").textContent =
-  `The scores use ${d.score.points.toLocaleString("en-US")} grid points, and only ${low.points} of them are shallower than 2 m. Counting just the ${low.sure} of those that the standard method is sure about, it’s ${cm(low.lull)} against ${cm(low.cbathy)}.`;
+  `The scores use ${d.score.points.toLocaleString("en-US")} grid points, and only ${low.points} of them are in that shallow band. Counting just the ${low.sure} of those that the standard method is sure about, it’s ${cm(low.lull)} against ${cm(low.cbathy)}.`;
 for (const e of document.querySelectorAll("[data-n]"))
   e.textContent = e.dataset.n
     .split(".")

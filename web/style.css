@@ -74,7 +74,12 @@ h2 {
   inset: 0;
   pointer-events: none;
   background:
-    linear-gradient(0deg, rgb(4 8 10 / 0.78), rgb(4 8 10 / 0.3) 30%, transparent 52%),
+    linear-gradient(
+      0deg,
+      rgb(4 8 10 / 0.78),
+      rgb(4 8 10 / 0.3) 30%,
+      transparent 52%
+    ),
     linear-gradient(180deg, rgb(4 8 10 / 0.42), transparent 16%);
 }
 #big.live {
@@ -85,7 +90,12 @@ h2 {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, rgb(4 8 10 / 0.92), rgb(4 8 10 / 0.72) 26%, transparent 52%);
+  background: linear-gradient(
+    90deg,
+    rgb(4 8 10 / 0.92),
+    rgb(4 8 10 / 0.72) 26%,
+    transparent 52%
+  );
   opacity: var(--glass, 0);
 }
 header {
@@ -145,7 +155,7 @@ main label {
   gap: 40px;
 }
 .scene + .scene {
-  min-height: 150svh;
+  margin-top: 50svh;
   align-items: center;
 }
 .left {
@@ -294,7 +304,7 @@ button:disabled {
 }
 .maps canvas {
   width: 100%;
-  aspect-ratio: 40 / 62;
+  aspect-ratio: 1 / 1.1;
   display: block;
   border-radius: 6px;
   background: #0b1417;
@@ -377,14 +387,17 @@ article {
   }
   .scene + .scene {
     justify-content: flex-end;
-    min-height: 135svh;
-    padding-bottom: 6vh;
+    padding-bottom: 0;
   }
   h2 {
     font-size: 36px;
   }
   .card {
-    background: linear-gradient(0deg, rgb(4 8 10 / 0.92) 70%, rgb(4 8 10 / 0.5));
+    background: linear-gradient(
+      0deg,
+      rgb(4 8 10 / 0.92) 70%,
+      rgb(4 8 10 / 0.5)
+    );
     margin: 0 calc(-1 * var(--pad));
     padding: 24px var(--pad);
     width: auto;
@@ -393,7 +406,7 @@ article {
     width: auto;
   }
   .maps canvas {
-    aspect-ratio: 1;
+    aspect-ratio: 1.15;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -534,7 +547,11 @@ summary {
 
 @media (max-width: 760px) {
   header {
-    background: linear-gradient(rgb(4 8 10 / 0.9), rgb(4 8 10 / 0.55) 70%, transparent);
+    background: linear-gradient(
+      rgb(4 8 10 / 0.9),
+      rgb(4 8 10 / 0.55) 70%,
+      transparent
+    );
   }
 }
 
@@ -558,27 +575,30 @@ header {
   display: block;
   font-size: 19px;
 }
+#spotsay {
+  font-size: 20px;
+}
+#spot .row {
+  min-height: 50px;
+}
+#read .card {
+  gap: 13px;
+}
 @media (max-width: 760px) {
-  #spot {
-    min-height: 100svh;
-    padding-bottom: 0;
-  }
-  #spot .lead {
+  #spot .lead,
+  #read h2 br {
     display: none;
   }
   #spot .card {
-    gap: 8px;
-    padding-bottom: 20px;
+    gap: 4px;
   }
-}
-@media (max-width: 760px) {
-  #spot {
-    padding: 0;
+  #spot .row {
+    margin-top: 6px;
   }
-  #spot .card {
-    margin: 0;
+  #read h2 {
+    font-size: 30px;
   }
-}
-#spotsay {
-  font-size: 20px;
+  #read .lead {
+    font-size: 16.5px;
+  }
 }
