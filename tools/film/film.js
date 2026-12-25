@@ -12,7 +12,7 @@ const $ = (q) => document.querySelector(q),
   get = async (p, kind) => (await fetch(p))[kind]();
 const words = await get("/tools/film/words.json", "json"),
   P = N * M;
-$("#store").innerHTML = (await get("/web/index.html", "text")).match(/<\/div>\s*(<header>[\s\S]*)<noscript>/)[1].replace(/id="(stage|sea|ink)"/g, "");
+$("#store").innerHTML = (await get("/web/index.html", "text")).match(/\n(<header>[\s\S]*)<noscript>/)[1].replace(/id="(stage|sea|ink)"/g, "");
 
 const surf = await Surf.load(await get("/web/surf.wasm", "arrayBuffer"));
 const reader = await Reader.load(
@@ -75,7 +75,7 @@ push();
 const V = (...a) => new THREE.Vector3(...a);
 const VIEWS = {
   glass: [V(-222, 262, 236), V(-6, -78, -112), 1],
-  shore: [V(8, 62, 92), V(4, 0, -52), 0],
+  shore: [V(8, 50, 88), V(4, 0, -82), 0],
   tower: [V(0, 100, 146), V(0, 0, -62), 0],
 };
 // which picture each part of the video uses, and what goes beside it
@@ -85,7 +85,7 @@ const pick = (name, what) => `${Math.round(name[what] * 100)} cm`,
   duck = numbers.duck;
 const PARTS = {
   top: { view: "glass", title: "#lull h2", maps: true, surface: 12, swim: [2, 11.5] },
-  places: { view: "glass", title: "#lull h2", maps: true, visits: [[7.4, "pipeline"], [12.2, "duck"], [15.6, "sandmotor"]] },
+  places: { view: "glass", title: "#lull h2", maps: true, visits: [[7.9, "pipeline", 1.8], [12.55, "duck", 1.2], [15.95, "sandmotor", 1.5]] },
   film: { flat: "film", from: "#film" },
   waves: { flat: "waves", from: "#waves" },
   stripes: { flat: "stripes", title: "#timing-step h2" },
@@ -170,6 +170,12 @@ async function open(name) {
   world.drop((surf.you = null));
   world.shown = part_.surface ? 0 : 1;
 }
+/** How far the camera has gone from the plain water down to the seabed. */
+function sunk() {
+  const last = part_.visits?.findLast(([at]) => t >= at);
+  if (part_.surface) return smooth(part_.surface, part_.surface + 2.6, t);
+  return last ? smooth(last[0] + last[2], last[0] + last[2] + 1.2, t) : 1;
+}
 /** Moves the sea on by one frame, eight times faster while someone is floating in it. */
 function sail() {
   const [from, to] = part_.swim || [9e9, 0];
@@ -190,13 +196,16 @@ function sail() {
 }
 const V0 = V(),
   V1 = V();
-/** Moves to another beach while the video runs: new sand and sea at once, and the reading a moment later. */
+/** Cuts to another beach: first the water and the weather for some seconds, then down to the seabed. */
 function travel() {
-  for (const [at, id] of part_.visits) {
+  for (const [at, id, hold] of part_.visits) {
     if (here.id !== id && t >= at && t < at + 0.05) {
       move(id);
       world.setWaves(here.sea);
-      world.sweep({ bed: here.sand, guess: here.read });
+      world.setBed(here.sand);
+      world.setGuess(here.read);
+      world.dress(id, 0);
+      world.shown = 0;
       world.times = [-1, -1];
       push();
       surf.step(1);
@@ -204,7 +213,7 @@ function travel() {
       clock = surf.time - 0.125;
       $("#title").innerHTML = "<h2>Real seabeds, simulated waves</h2>";
       const row = document.createElement("div");
-      row.dataset.at = at + 0.8;
+      row.dataset.at = at + hold + 0.6;
       row.style.opacity = 0;
       row.innerHTML = `<dt>${off(here.read.depth, here.read.real)} cm</dt><dd>off at ${PLACES[id].name}</dd>`;
       $("#code dl").append(row);
@@ -243,6 +252,8 @@ async function frame() {
   part_.list?.forEach(([at], k) => ($("#code dl").children[k].style.opacity = t >= at ? 1 : 0));
   if (part_.maps) {
     $("#extra").style.opacity = part_.surface ? smooth(part_.surface + 1, part_.surface + 2, t) : 1;
+    const now = part_.visits?.findLast(([at]) => t >= at);
+    if (now) $("#extra").style.opacity = smooth(now[0] + now[2] + 0.3, now[0] + now[2] + 0.9, t);
     reel.show(here.read.video, f);
     small.drawImage(reel.el, 0, 0);
   }
@@ -265,16 +276,17 @@ async function frame() {
       swing = g ? Math.sin(q * 0.12) * 60 : t * 1.2;
     world.camera.position.set(p.x + swing, p.y, p.z - (g ? 0 : t * 0.6));
     V1.copy(l);
-    const sink = part_.surface ? smooth(part_.surface, part_.surface + 2.6, t) : 1; // the video opens on plain water
+    const sink = sunk();
     if (sink < 1) {
       world.camera.position.lerpVectors(V0.copy(VIEWS.shore[0]).setX(8 + t), world.camera.position.clone(), sink);
       V1.lerpVectors(VIEWS.shore[1], l, sink);
       world.showGuess(sink > 0.5);
-    }
+    } else world.showGuess(part_.view === "glass");
     world.camera.lookAt(V1);
     world.camera.updateMatrixWorld();
     world.glass = g * smooth(0.02, 0.98, sink);
     if (part_.name === "guard") world.u.uMark.value = smooth(1.6, 3.2, t);
+    world.u.uNow.value = t;
     world.draw(clock, 1 / 30);
   }
   t += 1 / 30;
@@ -289,6 +301,7 @@ const skip = async (n) => {
       world.move(1 / 30);
       sail();
     }
+    world.shown = sunk() > 0.5 ? 1 : 0;
   } else if (part_.show) for (let k = 0; k < n; k++) await frame();
   else t += n / 30;
 };

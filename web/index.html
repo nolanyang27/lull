@@ -256,7 +256,7 @@ const boot = {};
     <figure class="cut"><canvas id="cut" role="img" aria-label="A slice through the seabed: the survey, Lull and the standard method"></canvas>
       <label>Slide along the beach <input id="along" type="range" min="0" max="100" value="20"></label></figure>
     <dl id="scores">
-      <div><dt data-n="duck.lull.mae" data-as="cm"></dt><dd>for Lull, which has only ever trained on made-up beaches</dd></div>
+      <div><dt data-n="duck.lull.mae" data-as="cm"></dt><dd>for Lull, which has only ever trained on simulated beaches</dd></div>
       <div><dt data-n="duck.cbathy.mae" data-as="cm"></dt><dd>for the standard method, <a href="https://doi.org/10.1002/jgrc.20199">cBathy</a>, on the same 17 minutes. It’s built to average over days.</dd></div>
       <div><dt data-n="duck.no video.mae" data-as="cm"></dt><dd>for a guess with no video</dd></div>
     </dl>
@@ -340,8 +340,8 @@ const boot = {};
 
 <div class="page">
   <article id="learn">
-    <h2>It learned on <span data-n="sim.trainbeaches"></span> made-up beaches</h2>
-    <p class="intro">Hardly any seabeds have been measured and filmed at the same time, so we invented some. Here the network is learning from them, tested on three real seabeds it never trained on.</p>
+    <h2>It learned on <span data-n="sim.trainbeaches"></span> simulated beaches</h2>
+    <p class="intro">Hardly any seabeds have been measured and filmed at the same time, so we simulated them. Here the network is learning from those, tested on three real seabeds it never trained on.</p>
     <div id="replay">
       <div class="trios">
         <div class="pair"><p>Duck</p><figure><canvas id="truth-0"></canvas><figcaption>Real seabed</figcaption></figure><figure><canvas id="guess-0"></canvas><figcaption>Its reading</figcaption></figure></div>
@@ -354,7 +354,7 @@ const boot = {};
         <p class="fine">The curve is its error on simulated beaches kept out of training. This is a short run, recorded for the page. The network you’ve been using trained several times longer.</p>
         <label>Replay the training <input id="lesson" type="range" min="0" max="18" step="0.05" value="0"></label>
         <details class="fold"><summary>See the score it learns from</summary>
-          <figure class="code" data-file="sim/train.py" data-from="err = (o[:, 0] - t).abs()" data-lines="2" data-key="nll ="><pre><code><span>err = (o[:, 0] - t).abs()</span><mark><span>nll = (err * torch.exp(-lv) + lv)[wet].mean()</span></mark></code></pre><figcaption><a href="https://github.com/nolanyang27/lull/blob/main/sim/train.py#L87-L88">sim/train.py, line 87</a></figcaption></figure>
+          <figure class="code" data-file="sim/train.py" data-from="err = (o[:, 0] - t).abs()" data-lines="2" data-key="nll ="><pre><code><span>err = (o[:, 0] - t).abs()</span><mark><span>nll = (err * torch.exp(-lv) + lv)[wet].mean()</span></mark></code></pre><figcaption><a href="https://github.com/nolanyang27/lull/blob/main/sim/train.py#L88-L89">sim/train.py, line 88</a></figcaption></figure>
           <p class="gloss"><code>err</code> is how far off the depth is, and <code>lv</code> is how unsure the network says it is. Doubt softens the penalty for a mistake but costs something itself, so it pays to be honest.</p>
         </details>
       </div>
@@ -366,16 +366,11 @@ const boot = {};
       <div><dt data-n="sim.found" data-as="pc"></dt><dd>of <span data-n="sim.rips"></span> clips with a rip flagged, and <span data-n="sim.false" data-as="pc"></span> of <span data-n="sim.calms"></span> calm ones. <a href="#notes">Clips in between</a> are left out</dd></div>
       <div><dt data-n="sim.median_miss" data-as="m"></dt><dd>or less from the right spot, for half of the rips</dd></div>
     </dl>
-  </article>
-
-  <article id="limits">
-    <h2>What it can’t do</h2>
-    <p>Lull can’t tell you a beach is safe. Swim near a lifeguard, and <a href="https://www.weather.gov/safety/dangerous-currents">if a rip takes you</a>, float, wave and shout, and swim along the beach to leave the current if you can.</p>
-    <details class="fold" id="notes"><summary>How each number was measured, and what hasn’t been tested</summary>
+    <details class="fold" id="notes"><summary>How each number was measured</summary>
       <ul>
         <li><b>Real sand, simulated sea.</b> The three beaches and the <span data-n="real.all.seabeds"></span> maps use real surveys, but the waves, film and currents over them are simulated. The three you can visit were picked by hand for a clear current that Lull also reads, so they show it at its better end. The wall shows all 294 that our script cut out. The Duck video is the only real footage. That result isn’t a blind test: early scores there helped us make the pretend cameras and waves more realistic, though the network never trained on it.</li>
-        <li><b>The hard day.</b> On the rough recording, two days after the survey, Lull was off by <span data-n="duck.two days later.mae" data-as="cm"></span>, worse than the <span data-n="duck.two days later, no video.mae" data-as="cm"></span> of a guess with no video. The sand may have moved in between, but we can’t show that.</li>
-        <li><b>No measured rip yet.</b> Nobody measured currents at Duck on either day, so Lull’s currents have only been scored in simulation. There they’re off by <span data-n="sim.current_rmse" data-as="cms"></span> cm a second when a typical current is <span data-n="sim.current_spread" data-as="cms"></span> (root mean squares).</li>
+        <li><b>The rough day.</b> On the rough recording, two days after the survey, Lull was off by <span data-n="duck.two days later.mae" data-as="cm"></span>, worse than the <span data-n="duck.two days later, no video.mae" data-as="cm"></span> of a guess with no video. The sand may have moved in between, but we can’t show that.</li>
+        <li><b>The currents.</b> Nobody measured currents at Duck on either day, so Lull’s currents have only been scored in simulation. There they’re off by <span data-n="sim.current_rmse" data-as="cms"></span> cm a second when a typical current is <span data-n="sim.current_spread" data-as="cms"></span> (root mean squares).</li>
         <li><b>What counts as a rip.</b> Water leaving at 0.3 m a second or faster over about 25 by 30 m. Calm means under 0.15, and Lull flags a clip when it reads 0.15 or more. The <span id="between"></span> clips in between aren’t counted. <span data-n="sim.within30" data-as="pc"></span> of rips were placed within 30 m.</li>
         <li><b>The Duck comparison.</b> <span data-n="duck.points"></span> grid points, without the strip around the research pier, the first half meter of water, and everything beyond about 390 m from the waterline. Only <span data-n="duck.shallow.points"></span> are in the shallow band. Counting just the <span data-n="duck.shallow.sure"></span> of those that cBathy is sure about, it’s <span data-n="duck.shallow.lull" data-as="cm"></span> against <span data-n="duck.shallow.cbathy" data-as="cm"></span>.</li>
         <li><b>Your own clip.</b> The sample has been through the whole tool. Read straight from above, the same rectangle was off by 21 to 53 cm over eight two-minute stretches, and by 29 on average. Lull uses the first four minutes at most. If it can’t find waves coming in, it says so and gives no depth.</li>
@@ -388,7 +383,7 @@ const boot = {};
   </article>
 
   <footer>
-    <p>Lull was built for GenHacks 2026 by Nolan Yang, with Claude Code.</p>
+    <p>Lull was built for GenHacks 2026 by Nolan Yang. It’s an experiment, so swim near a lifeguard. <a href="https://www.weather.gov/safety/dangerous-currents">If a rip takes you</a>, float, wave and shout, and swim along the beach to leave the current if you can.</p>
     <details><summary>References and credits</summary><ul>
       <li>Duck: video, 39 surveys and cBathy output from the <a href="https://github.com/Coastal-Imaging-Research-Network/cBathy-Toolbox">CIRN cBathy Toolbox</a>, GPL-3.0, by the Army Corps Field Research Facility and Oregon State University</li>
       <li>Sand Motor: 32 surveys as gridded in <a href="https://github.com/openearth/aeolis-models">aeolis-models</a>, GPL-2.0, from <a href="https://data.4tu.nl/datasets/6d825c3a-3b05-42db-8375-12f802904ae5">the surveys of De Zeeuw, De Schipper and De Vries</a></li>

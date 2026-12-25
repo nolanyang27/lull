@@ -21,7 +21,7 @@ LINES = [
     ("waves", 0.4, "Each pixel flickers as waves go by. A Fourier transform sorts the flicker into ten groups."),
     ("stripes", 0.4, "Now the trick. Stack one column of pixels over time, and every stripe is a wave. In shallow water it slows down, and its stripe bends."),
     ("timing", 0.4, "Speed gives you depth. One pixel at a time, that’s off by {formula} centimeters, or {blended} with the neighbors averaged in."),
-    ("network", 0.4, "So a neural network weighs all the timings together. It trained on {trained} beaches we made up. Here it’s off by {net} centimeters."),
+    ("network", 0.4, "So a neural network weighs all the timings together. It trained on {trained} simulated beaches. Here it’s off by {net} centimeters."),
     ("yours", 0.4, "You can try your own clip. Mark a patch of sea, say how big it is, and Lull paints the depths back on. This one is Duck, redrawn at a slant: {clip} centimeters off."),
     ("guard", 0.4, "For a lifeguard it could look like this, with red where Lull reads water running out. It’s a mock-up."),
     ("wall", 0.4, "We tested it on {pieces} pieces of real seabed, from {surveys} published surveys, under simulated waves."),

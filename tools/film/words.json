@@ -77,7 +77,7 @@
  {
   "part": "network",
   "at": 0.4,
-  "text": "So a neural network weighs all the timings together. It trained on 2,260 beaches we made up. Here it’s off by 8 centimeters."
+  "text": "So a neural network weighs all the timings together. It trained on 2,260 simulated beaches. Here it’s off by 8 centimeters."
  },
  {
   "part": "yours",

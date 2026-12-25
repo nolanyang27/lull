@@ -458,7 +458,7 @@ export class World {
     });
   }
   wave(t) {
-    this.flags.visible = this.staked && this.u.uMark.value > 0.02;
+    this.flags.visible = !!this.staked && this.u.uMark.value > 0.02;
     if (!this.flags.visible) return;
     this.flags.children.forEach((f, k) => {
       const { geometry, userData } = f.children[1],

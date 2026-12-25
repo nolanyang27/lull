@@ -40,5 +40,5 @@ Lull also reads currents from both recordings (`sim/duck_flow.py`), over the kil
 
 For scale: Duck was surveyed {len(y['days'])} times from May 2015 to April 2019. On the ground used in the video test, two surveys made 60 to 100 days apart differ by {cm(age['off'])} on average ({age['pairs']} pairs), and {y['moved_over_2m']:.0%} of the surf zone stood more than two metres higher in one survey than in another over the four years (`sim/years.py`)."""
 t = open("README.md").read()
-t = re.sub(r"## Results\n.*?\n## What it cannot do", lambda m: f"## Results\n\n{text}\n\n## What it cannot do", t, flags=re.S)
+t = re.sub(r"## Results\n.*?\n## Scope", lambda m: f"## Results\n\n{text}\n\n## Scope", t, flags=re.S)
 open("README.md", "w").write(t)

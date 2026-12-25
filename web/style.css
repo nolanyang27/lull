@@ -1155,10 +1155,6 @@ body:not(.real) .theirs {
   height: clamp(300px, 34vw, 460px);
   display: block;
 }
-#limits h2 {
-  font-size: clamp(30px, 3.2vw, 46px);
-  margin-bottom: 16px;
-}
 #notes {
   margin-top: 22px;
 }
