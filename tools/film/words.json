@@ -7,7 +7,7 @@
  {
   "part": "top",
   "at": 4.4,
-  "text": "You float for a little over a minute, and it carries you about 85 meters farther out."
+  "text": "You float for about a minute, and it carries you 60 meters farther out."
  },
  {
   "part": "top",
@@ -35,6 +35,26 @@
   "text": "And the Sand Motor, in the Netherlands."
  },
  {
+  "part": "duck",
+  "at": 0.4,
+  "text": "Now real video. Cameras at Duck filmed the waves the day the Army Corps measured the seabed."
+ },
+ {
+  "part": "duck",
+  "at": 6.8,
+  "text": "Lull reads it live in the browser, and ends up 30 centimeters off. The standard method gets 27. A guess with no video gets 56."
+ },
+ {
+  "part": "days",
+  "at": 0.4,
+  "text": "We asked it for currents too. On the calm day it flagged nothing. Two days later, in rough surf, it flagged every stretch."
+ },
+ {
+  "part": "days",
+  "at": 8.2,
+  "text": "Nobody measured them, so we can’t say it’s right. Its depths were worse that day, 63 centimeters off."
+ },
+ {
   "part": "film",
   "at": 0.4,
   "text": "Here’s how. A camera films the waves. There’s no depth in it anywhere."
@@ -60,29 +80,9 @@
   "text": "So a neural network weighs all the timings together. It trained on 2,260 beaches we made up. Here it’s off by 8 centimeters."
  },
  {
-  "part": "duck",
-  "at": 0.4,
-  "text": "Now real video. Cameras at Duck filmed the waves the day the Army Corps measured the seabed."
- },
- {
-  "part": "duck",
-  "at": 6.8,
-  "text": "Lull reads it live in the browser, and ends up 30 centimeters off. The standard method gets 27. A guess with no video gets 56."
- },
- {
-  "part": "days",
-  "at": 0.4,
-  "text": "We asked it for currents too. On the calm day it flagged nothing. Two days later, in rough surf, it flagged every stretch."
- },
- {
-  "part": "days",
-  "at": 8.2,
-  "text": "Nobody measured them, so that’s a hint, not a score. Its depths were worse that day, 63 centimeters off."
- },
- {
   "part": "yours",
   "at": 0.4,
-  "text": "You can try your own clip. Mark a patch of sea, say how big it is, and Lull paints the depths back on. This one came out 27 centimeters off."
+  "text": "You can try your own clip. Mark a patch of sea, say how big it is, and Lull paints the depths back on. This one is Duck, redrawn at a slant: 27 centimeters off."
  },
  {
   "part": "guard",

@@ -57,7 +57,7 @@ for (const c of document.querySelectorAll("[data-strip]")) {
     set(Math.round(clamp((e.clientX - b.left) / b.width) * (d.cols - 1)));
   };
   c.addEventListener("pointermove", move);
-  c.addEventListener("pointerdown", move);
+  c.addEventListener("pointerdown", (e) => (c.setPointerCapture(e.pointerId), move(e)));
 }
 /** Where the slice underneath is cut. */
 function mark(x, h) {
@@ -139,11 +139,12 @@ worker.onmessage = ({ data: m }) => {
     console.error(m.error);
     stop = true;
     busy = false;
-    if (!errors.length) {
+    const some = errors.length;
+    if (!some) {
       strips.lull.base = paint((d.lull = d.stored));
       set(at);
     }
-    $("#tower-now").textContent = "The film didn’t load. This is the reading we saved. Reload the page to try again.";
+    $("#tower-now").textContent = some ? "The rest of the film didn’t load. The map shows the reading so far. Reload the page to try again." : "The film didn’t load. This is the reading we saved. Reload the page to try again.";
     $("#more").hidden = true;
     return;
   }
@@ -337,6 +338,7 @@ new IntersectionObserver(([e]) => {
   turn = requestAnimationFrame(frame);
   next();
 }).observe($("#tower"));
+new IntersectionObserver(([e]) => e.isIntersecting && next()).observe($("#ladder")); // for anyone who arrives below the maps
 $("#along").oninput = (e) => set(+e.target.value);
 const redraw = () => (slice(), ladder());
 addEventListener("resize", redraw);

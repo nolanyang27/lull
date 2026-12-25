@@ -13,6 +13,7 @@ const view = $("#yours canvas"),
   say = (t) => ($("#yours-now").innerHTML = t);
 film.muted = film.loop = film.playsInline = true;
 film.preload = "auto";
+const CONTROLS = ["#read-it", "#out", "#along-it", "#file", "#sample"];
 let corners = [], // far left, far right, near right, near left, as shares of the picture
   held = -1,
   truth = null, // the survey, when the clip is ours
@@ -85,12 +86,19 @@ async function open(src) {
   $("#read-it").disabled = false;
   $("#read-it").textContent = "Read the seabed";
 }
+let turns = 0; // counts the clips asked for, so a slow one can't replace a newer one
 async function sample() {
+  const mine = ++turns;
   say("Loading the sample…");
   const s = await (await fetch("data/sample/drone.json")).json();
   // fetched whole, because jumping about in a video needs a server that can send parts of it
-  const whole = async (kind) => open(URL.createObjectURL(await (await fetch(`data/sample/drone.${kind}`)).blob()));
+  const whole = async (kind) => {
+    const clip = await (await fetch(`data/sample/drone.${kind}`)).blob();
+    if (mine === turns) await open(URL.createObjectURL(clip));
+  };
   await whole("webm").catch(() => whole("mp4"));
+  if (mine !== turns) return;
+  $("#sample").hidden = true;
   s.exact = s.corners.map(([x, y]) => [x / s.size[0], y / s.size[1]]);
   corners = s.exact.map((p) => p.slice());
   truth = s;
@@ -100,6 +108,8 @@ async function sample() {
 }
 async function own(file) {
   if (!file) return;
+  turns++;
+  $("#sample").hidden = false;
   if (mine) URL.revokeObjectURL(mine);
   try {
     say("Opening your clip…");
@@ -123,7 +133,7 @@ async function read() {
   if (!sound(corners)) return say("Those corners cross over. Put the top two out at sea and the bottom two at the waterline.");
   busy = true;
   result = paint = pointed = null;
-  $("#read-it").disabled = true;
+  for (const q of CONTROLS) $(q).disabled = true;
   const { tall, wide } = size(),
     frames = Math.min(MOST, Math.floor((film.duration + 0.01) * RATE) & ~127),
     flat = new Uint8Array(tall * wide * frames),
@@ -185,7 +195,8 @@ async function read() {
     say(e.message);
   }
   film.play().catch(() => {});
-  $("#read-it").disabled = busy = false;
+  busy = false;
+  for (const q of CONTROLS) $(q).disabled = false;
 }
 function report() {
   const { depth, tall, wide, exact } = result;
@@ -198,7 +209,7 @@ function report() {
     result.error = sum / count;
     return say(`<b>${Math.round(result.error * 100)} cm off</b> on average, against the survey made that day at ${count.toLocaleString("en-US")} points. Point at the water to compare.`);
   }
-  if (truth) return say("<b>Read.</b> You’ve moved the rectangle, so the survey no longer lines up with it. Press <b>Back to the sample</b> to put the corners back and compare.");
+  if (truth) return say("<b>Read.</b> You’ve changed the rectangle, so the survey no longer lines up with it. Press <b>Back to the sample</b> to put it back and compare.");
   let deep = 0;
   for (let j = 0; j < wide; j++) deep = Math.max(deep, depth[j]);
   say(`<b>Read.</b> The far edge goes down to about ${Math.max(0, deep).toFixed(1)} m. Point at the water for a depth. We haven’t checked Lull on a camera like yours, so don’t swim or sail by it.`);
@@ -336,6 +347,7 @@ view.addEventListener("pointermove", (e) => {
   const p = where(e);
   if (held < 0) return void (pointed = p);
   corners[held] = p.map((v) => clamp(v));
+  $("#sample").hidden = false;
   if (paint) {
     paint = result = null;
     say("Press <b>Read the seabed</b> to read the new rectangle.");
@@ -348,10 +360,11 @@ for (const id of ["#out", "#along-it"])
     const { tall, wide } = size();
     $("#out").value = tall * 5;
     $("#along-it").value = wide * 10;
+    $("#sample").hidden = false;
     if (paint) paint = result = null, say("Press <b>Read the seabed</b> to read the new rectangle.");
   };
 const fails = () => say("The sample didn’t load. Check the connection and try again.");
-$("#sample").onclick = () => !busy && sample().catch(fails);
+$("#sample").onclick = () => sample().catch(fails);
 $("#file").onchange = (e) => !busy && own(e.target.files[0]);
 $("#read-it").onclick = read;
 const drop = $("#yours .drop");

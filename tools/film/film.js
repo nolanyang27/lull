@@ -86,7 +86,7 @@ const pick = (name, what) => `${Math.round(name[what] * 100)} cm`,
   duck = numbers.duck;
 const PARTS = {
   top: { view: "glass", title: "#lull h2", maps: true, surface: 12, swim: [2, 11.5] },
-  places: { view: "glass", heading: "Real seabeds, simulated waves", maps: true, visits: [[7.4, "pipeline"], [12.2, "duck"], [15.6, "sandmotor"]] },
+  places: { view: "glass", title: "#lull h2", maps: true, visits: [[7.4, "pipeline"], [12.2, "duck"], [15.6, "sandmotor"]] },
   film: { flat: "film", from: "#film" },
   waves: { flat: "waves", from: "#waves" },
   stripes: { flat: "stripes", title: "#timing-step h2" },
@@ -178,7 +178,8 @@ function sail() {
     surf.drop(SHORE - 52, 222);
     world.drop(surf.you);
   }
-  const swimming = surf.you && t < to;
+  if (surf.you && SHORE - surf.you.x > 112) part_.swim = [0, 0]; // sixty metres out, as on the page
+  const swimming = surf.you && t < to && part_.swim[1];
   clock += (swimming ? 8 : 1) / 30;
   const { x, y } = surf.you || {};
   while (world.times[1] < clock) {
@@ -203,6 +204,7 @@ function travel() {
       surf.step(1);
       push();
       clock = surf.time - 0.125;
+      $("#title").innerHTML = "<h2>Real seabeds, simulated waves</h2>";
       const row = document.createElement("div");
       row.dataset.at = at + 1.7;
       row.style.opacity = 0;

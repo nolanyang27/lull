@@ -139,6 +139,7 @@ header {
 .flat #sea,
 .flat #maps,
 [data-step="sea"] #maps,
+[data-step="film"] #maps,
 [data-step="guard"] #maps,
 [data-step="swim"] #maps {
   opacity: 0;
@@ -1035,9 +1036,17 @@ body:not(.real) .theirs {
     grid-template-columns: 1fr;
   }
   .board aside {
-    position: static;
+    top: 0;
+    z-index: 1;
     order: -1;
-    max-width: 420px;
+    grid-template-columns: 176px 1fr;
+    align-items: center;
+    background: #04080a;
+    padding: 12px 0;
+    font-size: 15px;
+  }
+  .board aside .note {
+    display: none;
   }
   #where {
     top: 42px;

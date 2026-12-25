@@ -27,7 +27,7 @@ export const PLACES = {
     short: "The Netherlands",
     when: "Real seabed, simulated waves",
     hello: "This is the sand beside the Sand Motor as it was on December 13, 2013. Pick a spot.",
-    about: "The coast beside the Sand Motor, a hook of sand the Dutch built in 2011, as surveyed on December 13, 2013. The survey’s points are 50 m apart, so the bars look low and broad.",
+    about: "The coast beside the Sand Motor, a hook of sand the Dutch built in 2011, as surveyed on December 13, 2013. The survey’s points are 50 m apart, so the bars look low and broad. Lull also reads a faint patch of outflow far out that isn’t there.",
     cause: "Even over these low, broad bars, the water runs back out to sea in a couple of places.",
     spots: ["Where it runs out", "Beside it"],
     calm: [405, 190],

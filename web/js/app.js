@@ -128,7 +128,7 @@ function plan() {
 /** Keeps the label over the rip. */
 function label() {
   const e = $("#tag-rip"),
-    on = world.u.uMark.value > 0.6 && !!ripAt;
+    on = step === "guard" && world.u.uMark.value > 0.6 && !!ripAt;
   e.hidden = !on;
   if (!on) return;
   const q = ripAt.clone().project(world.camera),
@@ -164,7 +164,7 @@ async function go(id) {
   say("");
   xray = still ? 0.1 : 2.3;
   landed = false;
-  leaving = true;
+  leaving = $("#gap").disabled = true;
   early = null;
   beach.channels[0].y = $("#gap").value = 235;
   let sand;
@@ -189,7 +189,7 @@ async function go(id) {
   still ? world.setBed(bed) : world.morph(bed);
   chart($("#m-true"), coarse(bed).subarray(EDGE * COLS), null, SHOWN, COLS);
   tell(p.hello);
-  leaving = false;
+  leaving = $("#gap").disabled = false;
   if (early) arrive(early);
 }
 /** Shows which beach this is, everywhere that says so. */
@@ -272,6 +272,7 @@ const tell = (text) => ($("#say").textContent = text);
 let swims = 0;
 /** Puts you in the water straight away; the simulation hears about it afterwards. */
 function drop(x, y, high = 0) {
+  if (!landed || leaving) return tell("The new sea is still coming in. Try again in a moment.");
   ride = { id: ++swims, from: SHORE - x, out: SHORE - x };
   world.drop({ x, y, high });
   worker.postMessage({ drop: [x, y, ride.id] });
@@ -353,7 +354,8 @@ function where() {
   stage.classList.toggle("flat", step in scenes && !dive);
   const here = step === "stripes" ? "timing" : step;
   for (const a of document.querySelectorAll("#rail a"))
-    a.toggleAttribute("aria-current", a.hash.replace("-step", "") === `#${here}`);
+    a.hash.replace("-step", "") === `#${here}` ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current");
+  if (step !== "guard") $("#tag-rip").hidden = true;
   tempo();
 }
 /** How fast the simulation runs: quicker while someone waits for it, and not at all when nobody can see it. */
@@ -385,9 +387,11 @@ function aim(dt, t) {
   const over = step in scenes,
     [p, l, g] = over ? above() : shots[step] || GLASS,
     P = p.clone(),
+    L = l.clone(),
     cut = still && !over,
     k = cut ? 1 : 1 - Math.exp(-dt * (over ? 3.6 : arriving > 0 ? 1.9 : 2.4));
   arriving -= dt;
+  if (step === "guard" && ripAt && world.camera.aspect < 0.9) L.x += ripAt.x * 0.6; // turn toward the rip where the view is narrow
   if (!over) {
     P.sub(l).multiplyScalar(Math.max(1, 0.92 / world.camera.aspect)).add(l); // step back on narrow stages
     if (!still) P.x += Math.sin(t * 0.13) * (g ? 16 : 5);
@@ -399,7 +403,7 @@ function aim(dt, t) {
     rise = false;
   }
   eye.lerp(P, k);
-  look.lerp(l, k);
+  look.lerp(L, k);
   const clear = xray > 0 || !landed ? 1 : g;
   xray -= dt;
   glass += (clear - glass) * (cut ? 1 : 1 - Math.exp(-dt * (clear !== g ? 5 : 3)));
@@ -452,12 +456,13 @@ let prev = performance.now(),
   shown = -1;
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.1, (now - prev) / 1000);
+  const real = (now - prev) / 1000,
+    dt = Math.min(0.1, real);
   prev = now;
   if (!seen) return;
   play(dt);
   const f = ((now / 1000) * 24) % SEG | 0; // the film, twelve times faster than life
-  if (dive > 0 && (dive -= dt) <= 0) {
+  if (dive > 0 && (dive -= Math.min(0.5, real)) <= 0) {
     dive = 0;
     stage.classList.add("flat");
   }
@@ -494,6 +499,9 @@ setInterval(() => {
 }, 2000);
 $("#gap").max = WIDTH - 70;
 window.lull = { world, ink, go, get read() { return read; } }; // for tests and filming
+// ---- the parts further down load when someone gets near them ----
+for (const [id, file] of [["learn", "learn"], ["real", "wall"], ["moves", "years"], ["proof", "results"], ["yours", "yours"]])
+  new IntersectionObserver(([e], o) => e.isIntersecting && (o.disconnect(), import(`./${file}.js`).catch(() => $(`#${id} h2`).insertAdjacentHTML("afterend", "<p><b>This part didn’t load.</b> Reload the page to try again.</p>"))), { rootMargin: "1200px" }).observe($(`#${id}`));
 // ---- every measured number on the page comes from one file ----
 const numbers = await (await fetch("data/numbers.json")).json();
 const AS = {
@@ -507,5 +515,3 @@ const AS = {
 for (const e of document.querySelectorAll("[data-n]"))
   e.textContent = AS[e.dataset.as || "plain"](e.dataset.n.split(".").reduce((o, k) => o[k], numbers));
 $("#between").textContent = numbers.sim.clips - numbers.sim.rips - numbers.sim.calms;
-for (const [id, file] of [["learn", "learn"], ["real", "wall"], ["moves", "years"], ["proof", "results"], ["yours", "yours"]])
-  new IntersectionObserver(([e], o) => e.isIntersecting && (o.disconnect(), import(`./${file}.js`)), { rootMargin: "1200px" }).observe($(`#${id}`));

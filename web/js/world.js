@@ -349,12 +349,13 @@ export class World {
   plant(ys) {
     this.staked = !!ys;
     if (!ys) return;
+    const bed = this.change?.to || this.bed; // where the sand will be, if it's still on the move
     this.flags.children.forEach((f, k) => {
       const j = ((Math.round(ys[k] / DX) % M) + M) % M;
       let i = N - 1;
-      while (i > 0 && this.bed[i * M + j] < -0.9) i--; // up the beach, where the waves don’t reach
+      while (i > 0 && bed[i * M + j] < -0.9) i--; // up the beach, where the waves don’t reach
       i = Math.min(N - 1, i + 1);
-      f.position.set(j * DX - WIDTH / 2, -this.bed[i * M + j] - 0.3, i * DX - SHORE);
+      f.position.set(j * DX - WIDTH / 2, -bed[i * M + j] - 0.3, i * DX - SHORE);
     });
   }
   wave(t) {
