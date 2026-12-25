@@ -11,6 +11,7 @@ let surf,
   last = 0,
   owed = 0,
   done = false, // whether this beach has been read
+  visit = 0, // counts the moves from beach to beach, so late answers about the last one can be ignored
   restart = Infinity,
   fresh = -Infinity; // when the average current was last started again
 const cam = new Camera(),
@@ -23,7 +24,7 @@ function frame() {
     vm = surf.read("meanv", new Float32Array(P));
   const sure = Math.min(1, (surf.time - fresh) / 30) ** 2; // a short average is mostly waves
   if (sure < 1) for (const a of [um, vm]) a.forEach((v, n) => (a[n] = v * sure));
-  postMessage({ frame: { eta, foam, um, vm, time: surf.time, you: surf.you && { ...surf.you } } }, [
+  postMessage({ frame: { eta, foam, um, vm, time: surf.time, visit, you: surf.you && { ...surf.you } } }, [
     eta.buffer,
     foam.buffer,
     um.buffer,
@@ -45,7 +46,7 @@ function look() {
     read = reader.run(feat, ROWS, COLS, inside);
   const ms = performance.now() - t,
     video = Uint8Array.from(clip.video.subarray((clip.frames - 256) * ROWS * COLS), (v) => v * 255);
-  postMessage({ read: { ...read, feat, inside, video, seconds: clip.frames / 2, ms } }, [
+  postMessage({ read: { ...read, feat, inside, video, visit, seconds: clip.frames / 2, ms } }, [
     feat.buffer,
     video.buffer,
   ]);
@@ -71,6 +72,33 @@ function tick() {
   if (steps) frame();
   setTimeout(tick, speed > 1 ? 4 : speed ? 12 : 200);
 }
+/** Moves to another beach: its sand, a sea already in motion, and the two minutes of film before this moment. */
+async function go(m) {
+  const at = m.place === "practice" ? "data/" : `data/${m.place}/`;
+  const [bin, info, clip, sand] = await Promise.all([
+    get(at + "start.bin", "arrayBuffer"),
+    get(at + "start.json", "json"),
+    get(at + "clip.bin", "arrayBuffer"),
+    m.place === "practice" ? null : get(at + "bed.bin", "arrayBuffer"),
+  ]);
+  if (m.visit < visit) return; // they have already moved on
+  visit = m.visit;
+  bed = sand ? Float32Array.from(new Int16Array(sand), (v) => v / 1000) : makeBeach();
+  surf.bed(bed, true);
+  surf.waves(makeSea(m.sea));
+  surf.restore(bin, info);
+  surf.froth.fill(0);
+  surf.linger(0);
+  surf.you = null;
+  new Uint8Array(clip).forEach((v, n) => (cam.video[n] = v / 255));
+  cam.count = 256;
+  restart = Infinity;
+  fresh = -Infinity;
+  owed = 0;
+  last = performance.now();
+  frame();
+  look();
+}
 const early = []; // messages that came before the sea was ready
 const answer = (m) => {
   if ("speed" in m) {
@@ -78,35 +106,21 @@ const answer = (m) => {
     owed = 0;
     last = performance.now();
   }
+  if (m.place) return go(m).catch((e) => postMessage({ error: String(e) }));
   if ("drop" in m) m.drop ? surf.drop(...m.drop) : (surf.you = null);
-  if (m.sea) surf.waves(makeSea(m.sea));
   if (m.beach) {
     bed = makeBeach(m.beach);
     surf.bed(bed, false);
     restart = surf.time + 50;
   }
-  if (m.beach || m.sea) {
+  if (m.beach) {
     cam.clear();
     done = false;
   }
 };
 onmessage = ({ data }) => early.push(data);
-const [wasm, bin, info, clip] = await Promise.all([
-  get("surf.wasm", "arrayBuffer"),
-  get("data/start.bin", "arrayBuffer"),
-  get("data/start.json", "json"),
-  get("data/clip.bin", "arrayBuffer"),
-]);
-surf = await Surf.load(wasm);
-bed = makeBeach();
-surf.bed(bed, true);
-surf.waves(makeSea());
-surf.restore(bin, info);
-surf.linger(0);
-new Uint8Array(clip).forEach((v, n) => (cam.video[n] = v / 255)); // the two minutes before this moment
-cam.count = 256;
-last = performance.now();
-frame();
+surf = await Surf.load(await get("surf.wasm", "arrayBuffer"));
+await go({ place: "practice", visit: 0 });
 postMessage({ ready: true });
 onmessage = ({ data }) => answer(data);
 early.forEach(answer);
