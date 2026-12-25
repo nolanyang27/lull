@@ -293,9 +293,9 @@ export class Reader {
   /** `peek`, if given, collects a few of the maps inside the network, for the page to show. */
   run(feat, h = ROWS, w = COLS, peek) {
     this.top = this.mark;
-    this.room(this.mark + 4000 * (h + 2) * (w + 2));
-    const [A, B, C] = this.spec.widths,
-      n = h * w,
+    const [A, B, C] = this.spec.widths;
+    this.room(this.mark + 40 * C * (h + 2) * (w + 2));
+    const n = h * w,
       X = this.x;
     this.scratch = this.alloc(C * n * 3 + 3 * C * (h + 2) * (w + 2));
     const heap = () => new Float32Array(X.memory.buffer),

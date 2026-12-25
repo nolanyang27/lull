@@ -29,7 +29,7 @@ LINES = [
     ("moves", 0.4, "And sand moves. At Duck, {moved}% of the surf zone was more than two meters higher in one survey than in another."),
     ("end", 0.4, "A camera and some physics can read sand you can’t see. Next, we want to test it on a measured rip."),
 ]
-FACTS = dict(far=60, clip=27, formula=75, blended=41, net=8, trained=f"{sim['trainbeaches']:,}", kept=sim["beaches"], sim=cm(sim["mae"]), real=cm(duck["lull"]["mae"]), std=cm(duck["cbathy"]["mae"]), again=cm(duck["two days later"]["mae"]),
+FACTS = dict(far=60, clip=31, formula=75, blended=41, net=8, trained=f"{sim['trainbeaches']:,}", kept=sim["beaches"], sim=cm(sim["mae"]), real=cm(duck["lull"]["mae"]), std=cm(duck["cbathy"]["mae"]), again=cm(duck["two days later"]["mae"]),
              none=cm(duck["no video"]["mae"]), pieces=every["seabeds"], surveys=every["surveys"], off=cm(every["error"]), blind=cm(every["no_video"]),
              moved=round(years["duck"]["moved_over_2m"] * 100), back=years["sandmotor"]["back"])
 

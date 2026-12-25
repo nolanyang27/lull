@@ -495,7 +495,7 @@ export const scenes = {
         col.forEach((el, m) => picture(c, el, xs[k], y1 + drop[k] + m * size * 1.1, size, size));
       });
       c.globalAlpha = part(0.5, 0.7);
-      words(c, "659,372 weights", (xs[0] + xs[4] + size) / 2, y0 - 10, INK, "center");
+      words(c, "1,481,248 weights", (xs[0] + xs[4] + size) / 2, y0 - 10, INK, "center");
       ["Depth", "Current", "Sideways", "Doubt"].forEach((name, k) => {
         const y = y0 + k * rise;
         c.globalAlpha = part(0.84 + k * 0.03, 0.91 + k * 0.03);

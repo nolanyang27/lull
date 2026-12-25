@@ -1,5 +1,5 @@
 """python3 test_duck.py NET.pt [FIGURE.json]  -  read a real beach and compare with the boat survey."""
-import json, sys
+import json, os, sys
 import numpy as np
 import torch
 from scipy.interpolate import RegularGridInterpolator as Grid
@@ -7,7 +7,7 @@ import duck
 from features import features
 from net import Reader
 
-torch.set_num_threads(4)
+torch.set_num_threads(int(os.environ.get("THREADS", 4)))
 
 
 CLIP = 512                                 # 256 s, the longest clip the network was trained on

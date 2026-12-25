@@ -5,7 +5,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 
-WIDTHS = tuple(map(int, os.environ.get("WIDTHS", "32,56,88").split(",")))
+WIDTHS = tuple(map(int, os.environ.get("WIDTHS", "48,84,132").split(",")))
 
 
 class Block(nn.Module):

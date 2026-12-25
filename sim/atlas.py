@@ -1,5 +1,5 @@
-"""python3 atlas.py SIMS EACH.npz  -  small maps of seabeds, coloured like the page's, packed into pictures."""
-import json, sys
+"""python3 atlas.py SIMS COASTS EACH.npz  -  small maps of seabeds, coloured like the page's, packed into pictures."""
+import glob, json, sys
 import numpy as np
 from PIL import Image
 from scipy.ndimage import zoom
@@ -39,10 +39,10 @@ def pack(tiles, cols, name, quality=82):
 
 if __name__ == "__main__":
     web = "../web/data"
-    if sys.argv[2] != "-":
-        z = np.load(sys.argv[2])
+    if sys.argv[3] != "-":
+        z = np.load(sys.argv[3])
         pack([tile(d, u) for d, u in zip(z["Y"][:, 0], z["Y"][:, 1])], 21, f"{web}/real-sand.webp")
         pack([tile(d, u) for d, u in zip(z["O"][:, 0], z["O"][:, 2])], 21, f"{web}/real-read.webp")
-    beds = [y[0] for f in split(sys.argv[1])[0] for y in np.load(f)["y"][::3]]
+    beds = [y[0] for f in split(sys.argv[1])[0] + sorted(glob.glob(sys.argv[2] + "/*.npz")) for y in np.load(f)["y"][::3]]
     print(len(beds), "training beaches")
     pack([colour(d[EDGE::3, ::2].astype(float), None, False) for d in beds], 113, f"{web}/training.webp", 76)

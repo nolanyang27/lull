@@ -256,7 +256,7 @@ const boot = {};
     <figure class="cut"><canvas id="cut" role="img" aria-label="A slice through the seabed: the survey, Lull and the standard method"></canvas>
       <label>Slide along the beach <input id="along" type="range" min="0" max="100" value="20"></label></figure>
     <dl id="scores">
-      <div><dt data-n="duck.lull.mae" data-as="cm"></dt><dd>for Lull, which has only ever trained on simulated beaches</dd></div>
+      <div><dt data-n="duck.lull.mae" data-as="cm"></dt><dd>for Lull, which has never trained on real video</dd></div>
       <div><dt data-n="duck.cbathy.mae" data-as="cm"></dt><dd>for the standard method, <a href="https://doi.org/10.1002/jgrc.20199">cBathy</a>, on the same 17 minutes. It’s built to average over days.</dd></div>
       <div><dt data-n="duck.no video.mae" data-as="cm"></dt><dd>for a guess with no video</dd></div>
     </dl>
@@ -286,7 +286,7 @@ const boot = {};
         <button class="go plain" id="sample" type="button" hidden>Back to the sample</button>
       </div>
     </div>
-    <p class="fine">An experiment, checked only on Duck. If you get the size out to sea 10% wrong, the depths come out nearly 20% wrong. <a href="#notes">How we checked it</a></p>
+    <p class="fine">An experiment, checked only on Duck. If you get the size out to sea 10% wrong, the depths come out 15 to 20% wrong. <a href="#notes">How we checked it</a></p>
   </article>
 </div>
 
@@ -341,7 +341,7 @@ const boot = {};
 <div class="page">
   <article id="learn">
     <h2>It learned on <span data-n="sim.trainbeaches"></span> simulated beaches</h2>
-    <p class="intro">Hardly any seabeds have been measured and filmed at the same time, so we simulated them. Here the network is learning from those, tested on three real seabeds it never trained on.</p>
+    <p class="intro">Hardly any seabeds have been measured and filmed at the same time, so we simulated the sea. <span data-n="sim.realbeds"></span> of these beaches are pieces of real seabed from five other coasts, and the rest are random. Here a network is learning, tested on three real seabeds it never trained on.</p>
     <div id="replay">
       <div class="trios">
         <div class="pair"><p>Duck</p><figure><canvas id="truth-0"></canvas><figcaption>Real seabed</figcaption></figure><figure><canvas id="guess-0"></canvas><figcaption>Its reading</figcaption></figure></div>
@@ -351,7 +351,7 @@ const boot = {};
       <div class="lesson">
         <p id="learn-now" aria-live="off"></p>
         <canvas id="curve" role="img" aria-label="The network’s error falling as it trains"></canvas>
-        <p class="fine">The curve is its error on simulated beaches kept out of training. This is a short run, recorded for the page. The network you’ve been using trained several times longer.</p>
+        <p class="fine">The curve is its error on simulated beaches kept out of training. This is a short run on the random beaches only, recorded for the page. The network you’ve been using is larger and trained several times longer.</p>
         <label>Replay the training <input id="lesson" type="range" min="0" max="18" step="0.05" value="0"></label>
         <details class="fold"><summary>See the score it learns from</summary>
           <figure class="code" data-file="sim/train.py" data-from="err = (o[:, 0] - t).abs()" data-lines="2" data-key="nll ="><pre><code><span>err = (o[:, 0] - t).abs()</span><mark><span>nll = (err * torch.exp(-lv) + lv)[wet].mean()</span></mark></code></pre><figcaption><a href="https://github.com/nolanyang27/lull/blob/main/sim/train.py#L88-L89">sim/train.py, line 88</a></figcaption></figure>
@@ -359,7 +359,7 @@ const boot = {};
         </details>
       </div>
     </div>
-    <figure id="cloth"><img src="data/training.webp" loading="lazy" width="1808" height="560" alt="A cloth of tiny seabed maps, one for each training beach"><figcaption>All <span data-n="sim.trainbeaches"></span> training beaches. Each patch is a whole seabed.</figcaption></figure>
+    <figure id="cloth"><img src="data/training.webp" loading="lazy" width="1808" height="728" alt="A cloth of tiny seabed maps, one for each training beach"><figcaption>All <span data-n="sim.trainbeaches"></span> training beaches. Each patch is a whole seabed.</figcaption></figure>
     <h3>On <span data-n="sim.beaches"></span> simulated beaches it had never seen</h3>
     <dl class="tally">
       <div><dt data-n="sim.mae" data-as="cm"></dt><dd>average depth error. A guess with no video is off by <span data-n="sim.no video" data-as="cm"></span></dd></div>
@@ -373,7 +373,7 @@ const boot = {};
         <li><b>The currents.</b> Nobody measured currents at Duck on either day, so Lull’s currents have only been scored in simulation. There they’re off by <span data-n="sim.current_rmse" data-as="cms"></span> cm a second when a typical current is <span data-n="sim.current_spread" data-as="cms"></span> (root mean squares).</li>
         <li><b>What counts as a rip.</b> Water leaving at 0.3 m a second or faster over about 25 by 30 m. Calm means under 0.15, and Lull flags a clip when it reads 0.15 or more. The <span id="between"></span> clips in between aren’t counted. <span data-n="sim.within30" data-as="pc"></span> of rips were placed within 30 m.</li>
         <li><b>The Duck comparison.</b> <span data-n="duck.points"></span> grid points, without the strip around the research pier, the first half meter of water, and everything beyond about 390 m from the waterline. Only <span data-n="duck.shallow.points"></span> are in the shallow band. Counting just the <span data-n="duck.shallow.sure"></span> of those that cBathy is sure about, it’s <span data-n="duck.shallow.lull" data-as="cm"></span> against <span data-n="duck.shallow.cbathy" data-as="cm"></span>.</li>
-        <li><b>Your own clip.</b> The sample has been through the whole tool. Read straight from above, the same rectangle was off by 21 to 53 cm over eight two-minute stretches, and by 29 on average. Lull uses the first four minutes at most. If it can’t find waves coming in, it says so and gives no depth.</li>
+        <li><b>Your own clip.</b> The sample has been through the whole tool. Read straight from above, the same rectangle was off by 20 to 42 cm over eight two-minute stretches, and by 26 on average. Lull uses the first four minutes at most. If it can’t find waves coming in, it says so and gives no depth.</li>
         <li><b>The survey maps.</b> Each is turned to face the sea, cut to 400 by 440 m, limited to 7.2 m deep and blended at the sides so it can repeat. The Sand Motor surveys come on a 50 m grid, so small bars are smoothed away. The script skipped stretches with bad soundings, gaps or a strongly curved shore, which left out one of Duck’s 39 surveys completely. Neighboring pieces and dates look alike, so these aren’t <span data-n="real.all.seabeds"></span> independent beaches.</li>
         <li><b>What runs live.</b> The waves, all six steps, the reading of the Duck video, the clip you open yourself and the lifeguard view run in your browser. The camera films live after you move the gap. Before that, and on the three real beaches, Lull reads a film we recorded from the same simulation. The scores, the wall of maps and the training replay were computed earlier.</li>
         <li><b>The pictures.</b> Foam and weather in the 3D view are drawn on, and Lull never sees them. Duck’s sand and water take their colors from the tower’s photo. The other beaches’ colors are our own, after descriptions of those coasts. Lull’s camera uses the simulation’s own foam. Heights in the cut-open views are stretched, six times in 3D.</li>
@@ -388,6 +388,7 @@ const boot = {};
       <li>Duck: video, 39 surveys and cBathy output from the <a href="https://github.com/Coastal-Imaging-Research-Network/cBathy-Toolbox">CIRN cBathy Toolbox</a>, GPL-3.0, by the Army Corps Field Research Facility and Oregon State University</li>
       <li>Sand Motor: 32 surveys as gridded in <a href="https://github.com/openearth/aeolis-models">aeolis-models</a>, GPL-2.0, from <a href="https://data.4tu.nl/datasets/6d825c3a-3b05-42db-8375-12f802904ae5">the surveys of De Zeeuw, De Schipper and De Vries</a></li>
       <li>Banzai Pipeline: seabed grid from <a href="https://github.com/Alerovere/XBeach_BanzaiPipeline">Alessio Rovere’s XBeach model</a>, GPL-3.0, made from <a href="http://www.soest.hawaii.edu/hmrg/multibeam/bathymetry.php">University of Hawaii data</a></li>
+      <li>Real seabeds in training: China Rock, California and Saco Bay, Maine from <a href="https://github.com/fengyanshi/BENCHMARK_FUNWAVE">BENCHMARK_FUNWAVE</a>, Port Canaveral, Florida from <a href="https://github.com/Alerovere/CoastalHydrodynamics">CoastalHydrodynamics</a>, Terschelling, the Netherlands from <a href="https://github.com/nerdalize/examples">nerdalize/examples</a>, and Boscombe, England from <a href="https://github.com/mc4117/MLMC_XBeach">MLMC_XBeach</a></li>
       <li>Wave model: <a href="https://doi.org/10.1016/0378-3839(92)90019-Q">Madsen and Sørensen 1992</a>; breaking after <a href="https://doi.org/10.1061/(ASCE)0733-950X(2000)126:1(39)">Kennedy et al. 2000</a>; wet and dry cells after <a href="https://doi.org/10.1137/S1064827503431090">Audusse et al. 2004</a></li>
       <li>Related work: a tool <a href="https://phys.org/news/2022-12-real-time-rip-current-identification-tool.pdf">from New Zealand</a> spots rips in photos and video with about 90% accuracy, and <a href="https://www.unsw.edu.au/newsroom/news/2026/11/Using-AI-learn-spot-dangerous-rips-beaches">RipEye</a> at UNSW finds them in photographs. Lull also maps the shape of the sand that causes it.</li>
       <li>Graphics: <a href="https://threejs.org">three.js</a>, MIT. Typeface: <a href="https://github.com/ateliertriay/bricolage">Bricolage Grotesque</a>, OFL</li>

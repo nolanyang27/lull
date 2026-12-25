@@ -1,4 +1,4 @@
-"""python3 results.py NET.pt  -  score the net on unseen beaches and on Duck, and write what the page shows."""
+"""python3 results.py NET.pt SIMS COASTS  -  score the net on unseen beaches and on Duck, and write what the page shows."""
 import glob, json, os, sys
 import numpy as np
 import torch
@@ -9,6 +9,7 @@ from net import Reader
 from test_duck import compare, read
 from train import EDGE, load, split
 
+count = lambda files: sum(len(np.load(f)["w"]) for f in files) // 3
 net = Reader(); net.load_state_dict(torch.load(sys.argv[1])["net"]); net.eval()
 tr, va, te = split(sys.argv[2])
 X, Y, W = load(te)
@@ -18,7 +19,7 @@ wet = Y[:, 0] > 0.3
 wet[:, :EDGE] = False
 err = np.abs(O[:, 0] - Y[:, 0])
 mean = np.array([Y[k, 0][wet[k]].mean() for k in range(len(Y))])
-sim = dict(beaches=len(X) // 3, clips=len(X), trainbeaches=sum(len(np.load(f)["w"]) for f in tr) // 3, mae=float(err[wet].mean()), rmse=float(np.sqrt((err[wet] ** 2).mean())),
+sim = dict(beaches=len(X) // 3, clips=len(X), trainbeaches=count(tr) + count(glob.glob(sys.argv[3] + "/*.npz")), realbeds=count(glob.glob(sys.argv[3] + "/*.npz")), mae=float(err[wet].mean()), rmse=float(np.sqrt((err[wet] ** 2).mean())),
            flat=float(np.abs(Y[:, 0] - mean[:, None, None])[wet].mean()))
 sim["current_rmse"] = float(np.sqrt(((O[:, 2] - Y[:, 1])[wet] ** 2).mean())); sim["current_spread"] = float(np.sqrt((Y[:, 1][wet] ** 2).mean()))
 sim["current_corr"] = float(np.corrcoef(O[:, 2][wet], Y[:, 1][wet])[0, 1])
