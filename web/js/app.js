@@ -1,11 +1,12 @@
 // Ties it together: the worker's sea and readings, the stage, and the steps beside it.
 import { World } from "./world.js";
 import { N, M, DX, WIDTH, SHORE, makeBeach, makeSea, clamp, smooth } from "./beach.js";
-import { ROWS, COLS, SEG, textbookMap, textbook, blend, period } from "./read.js";
+import { ROWS, COLS, SEG, textbook, period } from "./read.js";
 import { Ink, scenes, chart, best, EDGE, SHOWN } from "./draw.js";
 import { PLACES } from "./places.js";
 import * as THREE from "../vendor/three.js";
 
+window.loaded("app");
 const $ = (q) => document.querySelector(q),
   still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const stage = $("#stage"),
@@ -16,11 +17,12 @@ const beach = { channels: [{ y: 235, wide: 32, deep: 1.6, skew: 0.12 }] };
 let bed = makeBeach(beach);
 world.setBed(bed);
 let place = "practice",
+  wanted = null, // the beach someone has picked, until it has arrived
+  altered = false, // whether they have moved the gap in the practice beach
   visit = 0,
   xray = 0, // how long the water stays see-through while the sand changes, in seconds
-  landed = true, // whether the sea of the beach we moved to has arrived
-  leaving = false, // until its sand is here too
-  early = null; // a reading that came before the sand
+  landed = true; // whether the sea of the beach we moved to has arrived
+const known = {}; // the beaches that are ready: their sand, and Lull's reading once there is one
 
 // ---- what comes back from the worker ----
 const queue = [];
@@ -34,19 +36,44 @@ const setSpeed = (s) => {
   if (s !== speed) worker.postMessage({ speed: (speed = s) });
 };
 worker.onmessage = ({ data: m }) => {
-  if ((m.frame || m.read) && (m.frame || m.read).visit !== visit) return; // about a beach we have left
+  if ((m.frame || m.read) && (m.frame || m.read).visit !== visit && !m.known) return; // about a beach we have left
   if (m.frame) {
     landed = true;
     queue.push(m.frame);
     latest = m.frame;
+  } else if (m.loading) cards(m.loading, (e) => e.style.setProperty("--p", m.p));
+  else if (m.sand) {
+    known[m.sand] = { bed: m.bed, flow: m.flow };
+    cards(m.sand, (e) => e.classList.remove("loading"));
+    if (wanted === m.sand) land(wanted);
+  } else if (m.known) {
+    known[m.known].raw = m.read;
+    if (place === m.known && !altered && !read) arrive(finish(place));
+    else (window.requestIdleCallback || setTimeout)(() => finish(m.known), { timeout: 500 });
+    if (m.known === "practice" && !navigator.connection?.saveData) worker.postMessage({ all: true }); // get the others ready
+  } else if (m.read) arrive(study(m.read, bed, coarse(latest.um), place));
+  else if (m.failed) {
+    console.error(m.error);
+    if (m.failed === "practice") return say("The film didn’t load. Reload the page to try again.");
+    cards(m.failed, (e) => e.classList.remove("loading"));
+    if (wanted !== m.failed) return;
+    wanted = null;
+    mark();
+    tell(`${PLACES[m.failed].name} didn’t load. Check the connection and pick it again.`);
+  } else if (m.error) {
+    console.error(m.error);
+    say((broken = "The network didn’t load. Reload the page to try again."));
   }
   if (m.seconds && waiting) say(`Filming the new sand. ${Math.floor(m.seconds)} of 128 seconds, sped up.`);
-  if (m.read) leaving ? (early = m.read) : arrive(m.read);
-  if (m.error) {
-    console.error(m.error);
-    say("The network didn’t load. Reload the page to try again.");
-  }
 };
+// the downloads began before this file did; the worker gets each one as it lands
+for (const [name, file] of Object.entries(window.boot))
+  file.then(
+    (data) => worker.postMessage({ file: name, data }, [data]),
+    () => worker.postMessage({ file: name }),
+  );
+let broken = "";
+const cards = (id, f) => document.querySelectorAll(`[data-place="${id}"]`).forEach(f);
 const say = (text) => document.querySelectorAll("[data-score]").forEach((e) => (e.textContent = text));
 const coarse = (a) => {
   const out = new Float32Array(ROWS * COLS);
@@ -65,37 +92,67 @@ function error(guess, real) {
   return sum / count;
 }
 const cm = (v) => `${Math.round(v * 100)} cm`;
+/** Lets a number run to its new value. */
+function roll(q, v) {
+  for (const e of document.querySelectorAll(q)) {
+    const from = parseFloat(e.textContent) / 100 || 0,
+      began = performance.now();
+    e.goal = v;
+    const step = (now) => {
+      if (e.goal !== v) return; // it has been sent somewhere else
+      const t = still ? 1 : clamp((now - began) / 900);
+      e.textContent = cm(from + (v - from) * (1 - (1 - t) ** 3));
+      if (t < 1) requestAnimationFrame(step);
+    };
+    step(began);
+  }
+}
 let count = 0;
-function arrive(r) {
-  const formula = textbookMap(r.feat),
-    blended = textbookMap(blend(r.feat));
-  read = {
-    ...r,
-    id: ++count,
-    real: coarse(bed),
-    fine: bed,
-    period: PLACES[place].sea?.period ?? 10,
-    flow: coarse(latest.um),
-    textbook: document.createElement("canvas"),
-  };
-  chart(read.textbook, formula.subarray(EDGE * COLS), null, SHOWN, COLS);
-  chart($("#m-net"), r.depth.subarray(EDGE * COLS), r.um.subarray(EDGE * COLS), SHOWN, COLS);
-  chart($("#m-true"), read.real.subarray(EDGE * COLS), read.flow.subarray(EDGE * COLS), SHOWN, COLS);
-  world.setGuess(r);
+const sheet = () => document.createElement("canvas"),
+  part = (a) => a.subarray(EDGE * COLS);
+/** Works out everything about a reading that the page will show, pictures included. */
+function study(r, sand, flow, id) {
+  const real = coarse(sand),
+    s = { ...r, id: `${id} ${++count}`, real, fine: sand, flow, period: PLACES[id].sea?.period ?? 10, textbook: sheet(), net: sheet(), there: sheet() };
+  s.errors = { net: error(r.depth, real), formula: error(r.formula, real), blend: error(r.blended, real) };
+  chart(s.textbook, part(r.formula), null, SHOWN, COLS);
+  chart(s.net, part(r.depth), part(r.um), SHOWN, COLS);
+  chart(s.there, part(real), part(flow), SHOWN, COLS);
+  setTimeout(() => scenes.network.prepare(s), 200);
+  return s;
+}
+/** The reading of a beach that is ready, or undefined while there is none. */
+function finish(id) {
+  const k = known[id];
+  if (k.raw) k.read = study(k.raw, k.bed, k.flow, id);
+  k.raw = null;
+  return k.read;
+}
+/** Puts a finished map on the stage, uncovering it from the sea to the shore. */
+function hang(q, from) {
+  const e = $(q);
+  e.width = from.width;
+  e.height = from.height;
+  e.getContext("2d").drawImage(from, 0, 0);
+  if (!still) e.animate({ clipPath: ["inset(0 0 100% 0)", "inset(0 0 0 0)"] }, { duration: 1150, easing: "cubic-bezier(.45,.1,.4,1)" });
+}
+function arrive(r, sweep = true) {
+  read = r;
+  if (sweep) world.sweep({ guess: r });
+  if (still) world.settle();
+  hang("#m-net", r.net);
+  hang("#m-true", r.there);
   waiting = false;
   $("#wait").hidden = true;
   stage.classList.remove("waiting");
   tempo();
-  const mine = error(r.depth, read.real);
   plan();
   say("");
-  $("#formula-error").textContent = cm(error(formula, read.real));
-  $("#formula-again").textContent = $("#formula-error").textContent;
-  $("#blend-again").textContent = $("#blend-error").textContent = cm(error(blended, read.real));
-  $("#net-error").textContent = $("[data-mine]").textContent = cm(mine);
+  roll("#formula-error, #formula-again", r.errors.formula);
+  roll("#blend-error, #blend-again", r.errors.blend);
+  roll("#net-error, [data-mine]", r.errors.net);
   $("#ms").textContent = Math.round(r.ms);
   compare();
-  setTimeout(() => read && scenes.network.prepare(read), 300);
 }
 // ---- the lifeguard's view: where Lull reads the strongest current out to sea ----
 let ripAt = null;
@@ -128,7 +185,7 @@ function plan() {
 /** Keeps the label over the rip. */
 function label() {
   const e = $("#tag-rip"),
-    on = step === "guard" && world.u.uMark.value > 0.6 && !!ripAt;
+    on = step === "guard" && world.line === null && world.u.uMark.value > 0.6 && !!ripAt;
   e.hidden = !on;
   if (!on) return;
   const q = ripAt.clone().project(world.camera),
@@ -138,66 +195,57 @@ function label() {
 const fastest = () => latest.um.reduce((m, u) => Math.min(m, u), 0);
 function forget() {
   read = null;
-  world.setGuess(null);
+  world.forget();
   waiting = true;
   stage.classList.add("waiting");
   ripAt = null;
   $("#guard-now").textContent = "Lull is reading this beach now.";
-  for (const q of ["#net-error", "#formula-error", "#formula-again", "#blend-error", "#blend-again", "[data-mine]"]) $(q).textContent = "–";
+  for (const e of document.querySelectorAll("#net-error, #formula-error, #formula-again, #blend-error, #blend-again, [data-mine]")) (e.goal = null), (e.textContent = "–");
 }
 
 // ---- moving to another beach ----
-const load = async (f) => {
-  const r = await fetch(f);
-  if (!r.ok) throw new Error(f);
-  return r.arrayBuffer();
-};
-/** The water clears, the sand reshapes itself, and the new sea comes in over it. */
-async function go(id) {
-  if (id === place) return;
-  place = id;
-  const p = PLACES[id],
-    mine = ++visit;
+/** Goes at once if the beach is ready, and otherwise as soon as it has come. */
+function go(id) {
+  if (id === (wanted || place)) return;
+  if (id === place || known[id]) return land(id);
+  wanted = id;
   mark();
-  out();
-  forget();
-  say("");
-  xray = still ? 0.1 : 2.3;
+  cards(id, (e) => e.classList.add("loading"));
+  tell(`Loading ${PLACES[id].name}.`);
+  worker.postMessage({ want: id });
+}
+/** The water clears, a line sweeps in from the sea, and behind it are the new sand and Lull's reading of it. */
+function land(id) {
+  wanted = null;
+  if (id === place) return mark();
+  const p = PLACES[id],
+    ours = finish(id),
+    sand = known[id].bed;
+  place = id;
+  altered = false;
   landed = false;
-  leaving = $("#gap").disabled = true;
-  early = null;
-  beach.channels[0].y = $("#gap").value = 235;
-  let sand;
-  try {
-    sand = id === "practice" ? makeBeach(beach) : Float32Array.from(new Int16Array(await load(`data/${id}/bed.bin`)), (v) => v / 1000);
-    await Promise.all(["start.bin", "start.json", "clip.bin"].map((f) => load(`data/${id === "practice" ? "" : id + "/"}${f}`)));
-  } catch {
-    if (mine !== visit) return;
-    place = "";
-    await go("practice");
-    return tell(`${p.name} didn’t load. Check the connection and pick it again.`);
-  }
-  if (mine !== visit) return;
-  worker.postMessage({ place: id, sea: p.sea, visit });
-  if (mine !== visit) return;
-  await new Promise((f) => setTimeout(f, still || world.glass > 0.9 ? 0 : 500));
-  if (mine !== visit) return;
+  out();
+  worker.postMessage({ place: id, visit: ++visit });
   bed = sand;
-  queue.length = 0;
-  clock = 0;
+  beach.channels[0].y = $("#gap").value = 235;
+  xray = still ? 0.1 : 1.3;
+  queue.length = clock = 0;
+  world.times = [-1, -1];
   world.setWaves(makeSea(p.sea));
-  still ? world.setBed(bed) : world.morph(bed);
-  chart($("#m-true"), coarse(bed).subarray(EDGE * COLS), null, SHOWN, COLS);
+  mark();
+  say("");
   tell(p.hello);
-  leaving = $("#gap").disabled = false;
-  if (early) arrive(early);
+  if (!ours) forget(), say(broken || "Reading the waves…");
+  world.sweep({ bed: sand, guess: ours });
+  if (ours) arrive(ours, false);
+  else if (still) world.settle();
 }
 /** Shows which beach this is, everywhere that says so. */
 function mark() {
   const p = PLACES[place];
-  document.querySelectorAll("[data-place]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.place === place));
+  document.querySelectorAll("[data-place]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.place === (wanted || place)));
   document.querySelectorAll("[data-where]").forEach((e) => (e.textContent = p.name));
-  $("#where").innerHTML = `<b>${p.name}</b> ${p.when}`;
+  $("#where").innerHTML = wanted ? `Loading ${PLACES[wanted].name}` : `<b>${p.name}</b> ${p.when}`;
   $("#about").textContent = p.about;
   $("#cause").textContent = p.cause;
   [$("#calm").textContent, $("#white").textContent] = p.spots;
@@ -208,9 +256,9 @@ for (const box of document.querySelectorAll(".places"))
     const b = document.createElement("button");
     b.type = "button";
     b.dataset.place = id;
-    b.innerHTML = `<img src="data/${id}.webp" alt="" width="80" height="82"><span><b>${p.name}</b>${p.short}</span>`;
+    b.innerHTML = `<img src="data/${id}.webp" alt="" width="80" height="82"><span><b>${p.name}</b>${p.short}</span><i></i>`;
     b.onclick = () => go(id);
-    b.onpointerenter = () => id === "practice" || fetch(`data/${id}/start.bin`, { priority: "low" });
+    b.onpointerenter = () => known[id] || worker.postMessage({ want: id });
     box.append(b);
   }
 
@@ -245,12 +293,13 @@ $("#ink").addEventListener("click", over);
 let moving = 0;
 $("#gap").oninput = (e) => {
   beach.channels[0].y = +e.target.value;
-  owing = true;
+  owing = altered = true;
   moving ||= requestAnimationFrame(() => {
     moving = 0;
     bed = makeBeach(beach);
+    world.settle();
     world.setBed(bed);
-    chart($("#m-true"), coarse(bed).subarray(EDGE * COLS), null, SHOWN, COLS);
+    chart($("#m-true"), part(coarse(bed)), null, SHOWN, COLS);
     if (!read) return;
     forget();
     out();
@@ -272,7 +321,6 @@ const tell = (text) => ($("#say").textContent = text);
 let swims = 0;
 /** Puts you in the water straight away; the simulation hears about it afterwards. */
 function drop(x, y, high = 0) {
-  if (!landed || leaving) return tell("The new sea is still coming in. Try again in a moment.");
   ride = { id: ++swims, from: SHORE - x, out: SHORE - x };
   world.drop({ x, y, high });
   worker.postMessage({ drop: [x, y, ride.id] });
@@ -348,6 +396,7 @@ function where() {
   const was = step in scenes;
   step = now;
   stage.dataset.step = step;
+  for (const e of steps) e.classList.toggle("now", e.dataset.step === step);
   if (step === "film" && !was && !still && read) dive = 1.15;
   else if (!(step in scenes)) dive = 0;
   if (was && !(step in scenes) && !still) rise = true;
@@ -355,12 +404,20 @@ function where() {
   const here = step === "stripes" ? "timing" : step;
   for (const a of document.querySelectorAll("#rail a"))
     a.hash.replace("-step", "") === `#${here}` ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current");
+  underline();
   if (step !== "guard") $("#tag-rip").hidden = true;
   tempo();
 }
+/** Slides the yellow line in the row of names under the step being read. */
+function underline() {
+  const a = $("#rail [aria-current]"),
+    line = $("#rail i");
+  line.style.opacity = a ? 1 : 0;
+  if (a) line.style.transform = `translate(${a.offsetLeft}px, ${a.offsetTop + a.offsetHeight}px) scaleX(${a.offsetWidth / 100})`;
+}
 /** How fast the simulation runs: quicker while someone waits for it, and not at all when nobody can see it. */
 function tempo() {
-  setSpeed(!seen || document.hidden ? 0 : waiting && !read && count ? 10 : ride && step === "swim" ? 8 : 1);
+  setSpeed(!seen || document.hidden ? 0 : waiting && altered ? 40 : ride && step === "swim" ? 8 : 1);
 }
 addEventListener("scroll", where, { passive: true });
 document.addEventListener("visibilitychange", where);
@@ -406,7 +463,7 @@ function aim(dt, t) {
   look.lerp(L, k);
   const clear = xray > 0 || !landed ? 1 : g;
   xray -= dt;
-  glass += (clear - glass) * (cut ? 1 : 1 - Math.exp(-dt * (clear !== g ? 5 : 3)));
+  glass += (clear - glass) * (cut ? 1 : 1 - Math.exp(-dt * (clear !== g ? 11 : 3)));
   world.camera.position.copy(eye);
   world.camera.lookAt(look);
   world.camera.updateMatrixWorld();
@@ -428,6 +485,7 @@ function size() {
   world.netStrength = clamp(W / 700, 0.4, 1);
   ink.size(W, H, Math.min(devicePixelRatio || 1, 2));
   where();
+  underline();
 }
 new ResizeObserver(size).observe(stage);
 size();
@@ -443,7 +501,7 @@ function play(dt) {
   clock = Math.min(clock, newest);
   while (queue.length && (!world.times || world.times[1] < clock)) {
     const f = queue.shift();
-    if (!world.change || xray < 0.9) world.push(f.eta, f.foam, f.time);
+    if (glass > 0.7 || xray <= 0) world.push(f.eta, f.foam, f.time);
     if (ride && f.you?.id === ride.id) drift(f.you);
   }
   world.between(clock);
@@ -488,11 +546,19 @@ function frame(now) {
   const painted = step === "guard" && read && landed ? 1 : 0;
   world.u.uMark.value += (painted - world.u.uMark.value) * (still ? 1 : 1 - Math.exp(-dt * 3));
   label();
-  if (world.times) world.draw(clock, dt);
+  if (!world.times) return;
+  if (!opened) {
+    opened = true;
+    world.warm();
+    arriving = still ? 0 : 2.6;
+    requestAnimationFrame(() => requestAnimationFrame(window.reveal));
+  }
+  world.draw(clock, dt);
 }
+let opened = false;
 mark();
 requestAnimationFrame(frame);
-document.fonts.ready.then(() => (ink.key = ""));
+document.fonts.ready.then(() => ((ink.key = ""), underline()));
 setInterval(() => {
   if (!latest || !seen) return;
   $("#ripspeed").textContent = `${(-fastest()).toFixed(1)} m a second`;
@@ -501,7 +567,7 @@ $("#gap").max = WIDTH - 70;
 window.lull = { world, ink, go, get read() { return read; } }; // for tests and filming
 // ---- the parts further down load when someone gets near them ----
 for (const [id, file] of [["learn", "learn"], ["real", "wall"], ["moves", "years"], ["proof", "results"], ["yours", "yours"]])
-  new IntersectionObserver(([e], o) => e.isIntersecting && (o.disconnect(), import(`./${file}.js`).catch(() => $(`#${id} h2`).insertAdjacentHTML("afterend", "<p><b>This part didn’t load.</b> Reload the page to try again.</p>"))), { rootMargin: "1200px" }).observe($(`#${id}`));
+  new IntersectionObserver(([e], o) => e.isIntersecting && (o.disconnect(), import(`./${file}.js`).catch(() => $(`#${id} h2`).insertAdjacentHTML("afterend", "<p><b>This part didn’t load.</b> Reload the page to try again.</p>"))), { rootMargin: "1800px" }).observe($(`#${id}`));
 // ---- every measured number on the page comes from one file ----
 const numbers = await (await fetch("data/numbers.json")).json();
 const AS = {
@@ -512,6 +578,28 @@ const AS = {
   one: (v) => v.toFixed(1),
   plain: (v) => v.toLocaleString("en-US"),
 };
-for (const e of document.querySelectorAll("[data-n]"))
-  e.textContent = AS[e.dataset.as || "plain"](e.dataset.n.split(".").reduce((o, k) => o[k], numbers));
+const counts = new IntersectionObserver(
+  (all) =>
+    all.forEach(({ isIntersecting, target: e }) => {
+      if (!isIntersecting) return;
+      counts.unobserve(e);
+      const began = performance.now(),
+        whole = Number.isInteger(e.value),
+        step = (now) => {
+          const t = clamp((now - began) / 1100),
+            v = e.value * (1 - (1 - t) ** 4);
+          e.textContent = e.as(whole ? Math.round(v) : v);
+          if (t < 1) requestAnimationFrame(step);
+        };
+      step(began);
+    }),
+  { threshold: 1 },
+);
+for (const e of document.querySelectorAll("[data-n]")) {
+  e.value = e.dataset.n.split(".").reduce((o, k) => o[k], numbers);
+  e.as = AS[e.dataset.as || "plain"];
+  e.textContent = e.as(e.value);
+  if (!still && e.matches(".big dt, #scores dt, .tally dt")) counts.observe(e); // the big ones count up as they come into view
+}
+for (const a of document.querySelectorAll('a[href="#notes"]')) a.addEventListener("click", () => ($("#notes").open = true));
 $("#between").textContent = numbers.sim.clips - numbers.sim.rips - numbers.sim.calms;

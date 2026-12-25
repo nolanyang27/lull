@@ -15,6 +15,7 @@
   --yellow: #ffc93c;
   --red: #c62f16;
   --pad: clamp(20px, 4vw, 64px);
+  --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 420 24' preserveAspectRatio='none'%3E%3Cpath d='M0 14C50 14 70 2 105 2S165 18 210 18 270 6 315 6 375 14 420 14V24H0Z'/%3E%3C/svg%3E");
 }
 * {
   box-sizing: border-box;
@@ -77,6 +78,108 @@ mark {
   color: inherit;
   padding: 0 0.18em;
   border-radius: 2px;
+}
+
+/* the loading screen: a slice of sea, with Lull's line drawn along the sand as the files come in */
+#loader {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  background: linear-gradient(#04080a 26%, #0c323c 26.2%, #071a22 80%);
+  color: var(--light);
+  transition: transform 1.1s cubic-bezier(0.7, 0, 0.16, 1);
+}
+#loader::after {
+  content: "";
+  position: absolute;
+  top: calc(100% - 1px);
+  left: 0;
+  width: 200%;
+  height: 34px;
+  background: #06161d;
+  -webkit-mask: var(--wave) 0 0 / 420px 100%;
+  mask: var(--wave) 0 0 / 420px 100%;
+  transform: scaleY(-1);
+}
+#loader.up {
+  transform: translateY(calc(-100% - 40px));
+  pointer-events: none;
+}
+#loader svg {
+  position: absolute;
+  inset: 34% 0 0;
+  width: 100%;
+  height: 66%;
+}
+#loader .deep path {
+  fill: #7a5a39;
+}
+#loader .trace path {
+  fill: none;
+  stroke: var(--yellow);
+  stroke-width: 5px;
+  vector-effect: non-scaling-stroke;
+}
+#loader .trace,
+#loader .trace div {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+#loader .trace {
+  transform: translateX(calc((var(--p, 0) - 1) * 100%));
+}
+#loader .trace div {
+  transform: translateX(calc((1 - var(--p, 0)) * 100%));
+}
+.swell {
+  position: absolute;
+  top: calc(26% - 22px);
+  left: 0;
+  width: calc(100% + 420px);
+  height: 24px;
+  background: #0c323c;
+  -webkit-mask: var(--wave) 0 0 / 420px 100%;
+  mask: var(--wave) 0 0 / 420px 100%;
+  animation: roll 3.2s linear infinite;
+}
+@keyframes roll {
+  to {
+    transform: translateX(-420px);
+  }
+}
+#loader p {
+  position: absolute;
+  left: var(--pad);
+  top: 33%;
+  font-size: 19px;
+  font-weight: 600;
+}
+#loader p span {
+  display: block;
+  font-size: clamp(72px, 13vw, 190px);
+  font-weight: 750;
+  letter-spacing: -0.05em;
+  line-height: 0.9;
+  margin-bottom: 12px;
+}
+#loader b {
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: reduce) {
+  .swell,
+  .page::before,
+  .dark::before {
+    animation: none !important;
+  }
+  #loader {
+    transition: opacity 0.3s;
+  }
+  #loader.up {
+    transform: none;
+    opacity: 0;
+  }
 }
 
 /* the notebook on the left, the wave tank on the right */
@@ -196,8 +299,19 @@ header {
 }
 #rail a[aria-current] {
   opacity: 1;
-  font-weight: 700;
-  box-shadow: 0 3px 0 var(--yellow);
+}
+#rail i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100px;
+  height: 3px;
+  background: var(--yellow);
+  transform-origin: 0 0;
+  opacity: 0;
+  transition:
+    transform 0.55s cubic-bezier(0.3, 0.9, 0.2, 1),
+    opacity 0.3s;
 }
 #maps {
   position: absolute;
@@ -240,6 +354,17 @@ header {
   justify-content: center;
   gap: 18px;
 }
+#steps section > * {
+  transition: opacity 0.5s;
+}
+@media (min-width: 901px) {
+  #steps section:not(.now) > * {
+    opacity: 0.22;
+  }
+  #steps section:focus-within > * {
+    opacity: 1;
+  }
+}
 #steps section + section {
   min-height: 118vh;
 }
@@ -261,6 +386,9 @@ header {
   padding: 11px 20px 12px;
   border: 2px solid var(--ink);
   border-radius: 8px;
+  transition:
+    background 0.2s,
+    transform 0.15s;
 }
 .go:hover {
   background: #133d4b;
@@ -387,7 +515,39 @@ input[type="range"]::-moz-range-thumb {
   background: var(--ink);
 }
 
-/* the rest of the page */
+/* the rest of the page: every change of colour comes in on a wave */
+.page::before,
+.dark::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: calc(100% - 1px);
+  width: 100%;
+  height: 26px;
+  background: inherit;
+  -webkit-mask: var(--wave) 0 0 / 420px 100%;
+  mask: var(--wave) 0 0 / 420px 100%;
+  animation: drift 9s linear infinite;
+}
+@keyframes drift {
+  to {
+    -webkit-mask-position: -420px 0;
+    mask-position: -420px 0;
+  }
+}
+/* a canvas that is still waiting for its picture */
+.wait {
+  background: linear-gradient(100deg, #0b1418 30%, #16303a 50%, #0b1418 70%) 0 0 / 300% 100%;
+  animation: shimmer 1.6s linear infinite;
+}
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
 .page {
   position: relative;
   z-index: 4;
@@ -426,6 +586,9 @@ article ul {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 48px;
+}
+.two .intro {
+  margin-bottom: 0;
 }
 .two p + p,
 .two .code + .gloss {
@@ -549,9 +712,7 @@ article ul {
   margin-top: 36px;
 }
 .tally {
-  font-size: clamp(19px, 1.6vw, 23px);
-  line-height: 1.45;
-  margin-top: 40px;
+  margin-top: 22px;
 }
 .reading {
   display: grid;
@@ -676,8 +837,17 @@ summary {
   border: 0;
   border-radius: 8px;
   overflow: hidden;
+  position: relative;
   cursor: pointer;
   box-shadow: inset 0 0 0 1px var(--line);
+  transition:
+    background 0.3s,
+    color 0.3s,
+    transform 0.15s;
+}
+.places button:active,
+.go:active {
+  transform: scale(0.97);
 }
 .places button:hover img {
   transform: scale(1.12);
@@ -686,6 +856,26 @@ summary {
   background: var(--ink);
   color: var(--light);
   box-shadow: none;
+}
+.places i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  background: var(--yellow);
+  transform: scaleX(var(--p, 0));
+  transform-origin: 0 0;
+  opacity: 0;
+  transition:
+    transform 0.25s,
+    opacity 0.3s;
+}
+.places .loading i {
+  opacity: 1;
+}
+.places .loading img {
+  opacity: 0.45;
 }
 .places img {
   width: 70px;

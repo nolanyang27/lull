@@ -47,7 +47,7 @@ void main(){
 // uSea: smoothed surface; uBed: depth, slopes; uFlow: mean current; both repeat along the beach.
 const fields = /* glsl */ `
 uniform sampler2D uSea, uBed, uFlow; uniform vec2 uSpan; uniform float uShore;
-uniform vec4 uWave[24]; uniform float uAmp[24], uMark;
+uniform vec4 uWave[24]; uniform float uAmp[24], uMark, uLine;
 vec2 cell(vec2 p){ return vec2(p.x/uSpan.x + .5, clamp((p.y + uShore)/uSpan.y, .002, .998)); }
 `;
 
@@ -203,6 +203,8 @@ void main(){
   dark += mix(vec3(.40,.72,.78), vec3(1.,.80,.52), smoothstep(2.6,.6,z))*ln*(z>.05 ? .30 : 0.);
   vec4 fl = texture2D(uFlow, cell(p)); float o = smoothstep(.12,.55,-fl.g)*(d>.3?1.:0.);
   dark = mix(dark, vec3(1.,.17,.09)*(.25+.9*key), o*.62);
+  float off = uLine - p.y; // behind the line that sweeps in, a glow that fades
+  dark += vec3(1.,.72,.20)*(exp(-abs(off)*1.1)*1.5 + step(0.,off)*exp(-max(off,0.)*.055)*.30);
   dark *= smoothstep(27.,24.,p.y);
   gl_FragColor = vec4(mix(col, dark, uGlass), 1.);
 }`,

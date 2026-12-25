@@ -6,6 +6,8 @@ import { makeBeach, makeSea, N, M } from "../web/js/beach.js";
 import { Surf, STATE, DT } from "../web/js/model.js";
 import { Camera, ROWS, COLS } from "../web/js/read.js";
 import { PLACES } from "../web/js/places.js";
+import { packSea, packFilm } from "../web/js/pack.js";
+import zlib from "node:zlib";
 const web = (p) => new URL("../web/" + p, import.meta.url);
 for (const id of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(PLACES)) {
   const at = id === "practice" ? "data/" : `data/${id}/`,
@@ -21,7 +23,8 @@ for (const id of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(P
     cam.shoot(field("eta"), field("foam"), bed);
   }
   const film = cam.video.subarray(0, 256 * ROWS * COLS);
-  fs.writeFileSync(web(at + "clip.bin"), Uint8Array.from(film, (v) => Math.round(v * 255)));
+  const save = (name, bytes) => fs.writeFileSync(web(at + name), zlib.gzipSync(bytes, { level: 9 }));
+  save("film.bin", packFilm(Uint8Array.from(film, (v) => Math.round(v * 255))));
   const out = new Int16Array(STATE.length * N * M),
     scale = [];
   STATE.forEach((f, k) => {
@@ -30,8 +33,7 @@ for (const id of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(P
     scale.push(+m.toPrecision(8));
     a.forEach((v, n) => (out[k * N * M + n] = Math.round(v / m)));
   });
-  fs.writeFileSync(web(at + "start.bin"), out);
-  fs.writeFileSync(web(at + "start.json"), JSON.stringify({ time: s.time, scale }));
+  save("sea.bin", packSea(bed.map((v) => Math.round(v * 1000)), out, { time: s.time, scale }));
   const u = field("meanu");
   console.log(id, "strongest current out to sea", Math.min(...u).toFixed(2), "m/s");
 }

@@ -1,17 +1,18 @@
 // Steps through the video one frame at a time, using the page's own drawing code.
 import { World } from "/web/js/world.js";
-import { N, M, SHORE, makeBeach, makeSea, smooth } from "/web/js/beach.js";
+import { N, M, SHORE, makeSea, smooth } from "/web/js/beach.js";
 import { Surf } from "/web/js/model.js";
 import { features, Reader, ROWS, COLS, textbookMap, blend } from "/web/js/read.js";
 import { Ink, Film, scenes as flat, chart, EDGE, SHOWN } from "/web/js/draw.js";
 import { PLACES } from "/web/js/places.js";
+import { openSea, openFilm, unzip } from "/web/js/pack.js";
 import * as THREE from "/web/vendor/three.js";
 
 const $ = (q) => document.querySelector(q),
   get = async (p, kind) => (await fetch(p))[kind]();
 const words = await get("/tools/film/words.json", "json"),
   P = N * M;
-$("#store").innerHTML = (await get("/web/index.html", "text")).match(/<body>([\s\S]*)<noscript>/)[1].replace(/id="(stage|sea|ink)"/g, "");
+$("#store").innerHTML = (await get("/web/index.html", "text")).match(/<\/div>\s*(<header>[\s\S]*)<noscript>/)[1].replace(/id="(stage|sea|ink)"/g, "");
 
 const surf = await Surf.load(await get("/web/surf.wasm", "arrayBuffer"));
 const reader = await Reader.load(
@@ -27,10 +28,8 @@ const coarse = (a) => Float32Array.from({ length: ROWS * COLS }, (_, n) => a[((n
 /** Everything about one beach: its sand, a sea in motion, two minutes of film, and Lull's reading of it. */
 async function visit(id) {
   const at = `/web/data/${id === "practice" ? "" : id + "/"}`,
-    sand = id === "practice" ? makeBeach() : Float32Array.from(new Int16Array(await get(at + "bed.bin", "arrayBuffer")), (v) => v / 1000),
-    start = await get(at + "start.bin", "arrayBuffer"),
-    info = await get(at + "start.json", "json"),
-    video = new Uint8Array(await get(at + "clip.bin", "arrayBuffer")),
+    { bed: sand, state: start, info } = openSea(await unzip(await get(at + "sea.bin", "arrayBuffer"))),
+    video = openFilm(await unzip(await get(at + "film.bin", "arrayBuffer"))),
     feat = features({ video: Float32Array.from(video, (v) => v / 255), frames: 256 }),
     inside = [],
     sea = makeSea(PLACES[id].sea),
@@ -169,7 +168,7 @@ async function open(name) {
   world.showGuess(part_.view === "glass");
   world.setGuess(read);
   world.drop((surf.you = null));
-  if (part_.surface) world.grow = 0;
+  world.shown = part_.surface ? 0 : 1;
 }
 /** Moves the sea on by one frame, eight times faster while someone is floating in it. */
 function sail() {
@@ -196,22 +195,20 @@ function travel() {
   for (const [at, id] of part_.visits) {
     if (here.id !== id && t >= at && t < at + 0.05) {
       move(id);
-      world.setGuess(null);
       world.setWaves(here.sea);
-      world.morph(here.sand);
-      world.times = null;
+      world.sweep({ bed: here.sand, guess: here.read });
+      world.times = [-1, -1];
       push();
       surf.step(1);
       push();
       clock = surf.time - 0.125;
       $("#title").innerHTML = "<h2>Real seabeds, simulated waves</h2>";
       const row = document.createElement("div");
-      row.dataset.at = at + 1.7;
+      row.dataset.at = at + 0.8;
       row.style.opacity = 0;
       row.innerHTML = `<dt>${off(here.read.depth, here.read.real)} cm</dt><dd>off at ${PLACES[id].name}</dd>`;
       $("#code dl").append(row);
     }
-    if (here.id === id && !world.guess && t >= at + 1.7) world.setGuess(here.read);
   }
   for (const row of $("#code dl").children) row.style.opacity = smooth(+row.dataset.at, +row.dataset.at + 0.4, t);
 }
@@ -273,7 +270,6 @@ async function frame() {
       world.camera.position.lerpVectors(V0.copy(VIEWS.shore[0]).setX(8 + t), world.camera.position.clone(), sink);
       V1.lerpVectors(VIEWS.shore[1], l, sink);
       world.showGuess(sink > 0.5);
-      if (sink < 0.5) world.grow = 0;
     }
     world.camera.lookAt(V1);
     world.camera.updateMatrixWorld();
@@ -286,11 +282,11 @@ async function frame() {
 /** Moves on without drawing, to start in the middle. */
 const skip = async (n) => {
   if (part_.view) {
-    world.grow = 1;
+    world.shown = 1;
     for (let k = 0; k < Math.min(n, 60); k++) world.moveCurrent(1 / 30);
     for (let k = 0; k < n; k++, t += 1 / 30) {
       if (part_.visits) travel();
-      world.flowSand(1 / 30);
+      world.move(1 / 30);
       sail();
     }
   } else if (part_.show) for (let k = 0; k < n; k++) await frame();

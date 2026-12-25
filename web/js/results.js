@@ -77,6 +77,7 @@ let film = null,
   seen = false;
 function load(f) {
   film = f;
+  strips.frame.c.classList.remove("wait");
   let sum = 0;
   for (let i = 0; i < d.rows; i++)
     for (let j = 0; j < d.cols; j++) {
@@ -142,6 +143,7 @@ worker.onmessage = ({ data: m }) => {
     const some = errors.length;
     if (!some) {
       strips.lull.base = paint((d.lull = d.stored));
+      for (const s of Object.values(strips)) s.c.classList.remove("wait");
       set(at);
     }
     $("#tower-now").textContent = some ? "The rest of the film didn’t load. The map shows the reading so far. Reload the page to try again." : "The film didn’t load. This is the reading we saved. Reload the page to try again.";
@@ -166,6 +168,7 @@ function put(mean) {
   const s = strips.lull;
   s.old = s.base;
   s.base = paint(d.lull);
+  s.c.classList.remove("wait");
   s.sweep = still ? 1 : 0;
   s.draw();
   slice();
@@ -339,6 +342,7 @@ new IntersectionObserver(([e]) => {
   next();
 }).observe($("#tower"));
 new IntersectionObserver(([e]) => e.isIntersecting && next()).observe($("#ladder")); // for anyone who arrives below the maps
+next(); // starts before anyone gets here
 $("#along").oninput = (e) => set(+e.target.value);
 const redraw = () => (slice(), ladder());
 addEventListener("resize", redraw);

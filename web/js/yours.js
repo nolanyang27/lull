@@ -79,6 +79,7 @@ async function open(src) {
   film.src = src;
   film.load();
   await once("loadeddata");
+  view.classList.remove("wait");
   view.width = Math.min(1280, film.videoWidth);
   view.height = Math.round((view.width * film.videoHeight) / film.videoWidth);
   view.style.aspectRatio = `${view.width} / ${view.height}`;

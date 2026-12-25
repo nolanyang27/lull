@@ -3,7 +3,7 @@
 export const PLACES = {
   practice: {
     name: "Practice beach",
-    short: "Made up, with a gap you can move",
+    short: "Made up, with a movable gap",
     when: "Made up, simulated waves",
     hello: "Back on the practice beach.",
     about: "",

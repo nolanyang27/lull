@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { features, textbook, period, Reader, CHANNELS } from "../web/js/read.js";
 import { unpack, readFilm, score, TALL, WIDE } from "../web/js/tower.js";
+import { packSea, openSea, packFilm, openFilm } from "../web/js/pack.js";
 import { quote } from "../tools/quote.mjs";
 const file = (p) => fs.readFileSync(new URL(p, import.meta.url)),
   json = (p) => JSON.parse(file(p));
@@ -77,4 +78,18 @@ test("a clip without waves coming in gets no answer", async () => {
   assert.ok(rolling(flat) > 0.2);
   assert.ok(rolling(back) < -0.2); // the same waves, going out
   assert.ok(Math.abs(rolling(flat.map(() => 90 + ((seed = Math.imul(seed, 1664525) + 1013904223) >>> 25)))) < 0.05);
+});
+test("a beach comes out of its file as it went in", () => {
+  let seed = 3;
+  const next = () => (seed = Math.imul(seed, 1664525) + 1013904223) >> 16,
+    P = 192 * 160,
+    sand = Int16Array.from({ length: P }, () => next() >> 3),
+    state = Int16Array.from({ length: 7 * P }, next),
+    scale = [1, 2, 3, 4, 5, 6, 7],
+    sea = openSea(packSea(sand, state, { time: 12.5, scale })),
+    film = Uint8Array.from({ length: 256 * 96 * 40 }, next);
+  assert.deepEqual(sea.state, state);
+  assert.deepEqual(sea.info, { time: 12.5, scale });
+  assert.ok(sea.bed.every((v, n) => Math.abs(v - sand[n] / 1000) < 1e-5));
+  assert.deepEqual(openFilm(packFilm(film)), film);
 });

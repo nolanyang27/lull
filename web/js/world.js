@@ -56,6 +56,7 @@ function grid(rows, cols, z0, z1, x0, warp) {
   return g;
 }
 
+const EDGE = 16; // rows over which the sand changes from one shape to the next
 const SWELL = 1.25; // waves are drawn this much taller, here and in the sea shader
 
 export class World {
@@ -82,6 +83,7 @@ export class World {
       uSpan: { value: new THREE.Vector2(WIDTH, N * DX) },
       uShore: { value: SHORE },
       uMark: { value: 0 },
+      uLine: { value: -9999 }, // the line that sweeps in when something changes, in metres from the shore
       uWave: { value: Array.from({ length: 24 }, () => new THREE.Vector4()) },
       uAmp: { value: new Array(24).fill(0) },
     };
@@ -178,9 +180,10 @@ export class World {
     this.makeCurrent();
     this.makeSwimmer();
     this.makeFlags();
+    this.makeNet();
     this.glass = 0;
     this.netStrength = 1;
-    this.flow = null;
+    this.line = this.flow = this.guess = this.drawn = this.fresh = null;
   }
 
   setWaves(waves) {
@@ -190,31 +193,81 @@ export class World {
     });
   }
 
-  /** Lets the sand flow from the shape it has to a new one. */
-  morph(d) {
-    if (!this.bed) return this.setBed(d);
-    this.change = { from: this.bed, to: d, t: 0 };
+  /**
+   * Changes what the stage shows, one line at a time from the sea to the shore: the sand, if there is new sand, and
+   * Lull's reading, if there is one. Ahead of the line everything stays as it was.
+   */
+  sweep({ bed, guess }, slow = 1.15) {
+    if (this.line !== null && !bed) return void (this.after = guess); // the sand is still on its way
+    this.after = null;
+    this.settle();
+    if (bed) this.fresh = { from: this.bed, to: bed };
+    if (guess) this.guess = guess;
+    this.line = 0;
+    this.slow = slow;
   }
-  flowSand(dt) {
-    const c = this.change;
-    if (!c) return;
-    c.t = Math.min(1, c.t + dt / 1.5);
-    const k = c.t * c.t * (3 - 2 * c.t);
-    this.setBed(c.t === 1 ? c.to : c.from.map((v, n) => v + (c.to[n] - v) * k));
-    if (c.t === 1) this.change = null;
+  /** Finishes whatever is still changing. */
+  settle() {
+    if (this.line === null) return;
+    this.advance(N + EDGE);
+    this.line = null;
+    this.u.uLine.value = -9999;
+  }
+  move(dt) {
+    if (this.line === null) return;
+    const t = Math.min(1, this.line + dt / this.slow);
+    this.line = t;
+    const first = 95 / DX, // the part of the grid that the cut-out block shows
+      row = first + (t * (2 - t) * 0.55 + t * 0.45) * (N + EDGE - first);
+    this.advance(row);
+    this.u.uLine.value = row * DX - SHORE;
+    if (t < 1) return;
+    this.settle();
+    if (this.after) this.sweep({ guess: this.after });
+  }
+  /** Brings everything up to row `row` up to date. */
+  advance(row) {
+    const f = this.fresh,
+      past = this.reached || 0;
+    if (f) {
+      if (!past) this.bed = f.from.slice();
+      const a = Math.max(0, Math.floor(past - EDGE)),
+        b = Math.min(N, Math.ceil(row));
+      for (let i = a; i < b; i++) {
+        const q = Math.min(1, Math.max(0, (row - i) / EDGE)),
+          k = q * q * (3 - 2 * q);
+        for (let n = i * M; n < i * M + M; n++) this.bed[n] = f.from[n] + (f.to[n] - f.from[n]) * k;
+      }
+      this.paintBed(Math.max(0, a - 1), Math.min(N, b + 1));
+    }
+    const g = this.guess;
+    if (g && g !== this.drawn) this.paintGuess(g, past, row);
+    this.reached = row;
+    if (row < N + EDGE) return;
+    if (f) this.bed = f.to;
+    this.fresh = null;
+    this.drawn = g;
+    this.reached = 0;
   }
 
   setBed(d) {
-    const a = this.bedTex.image.data;
+    this.fresh = null;
     this.bed = d;
-    for (let i = 0, n = 0; i < N; i++)
+    this.paintBed(0, N);
+  }
+  paintBed(from, to) {
+    const a = this.bedTex.image.data,
+      d = this.bed;
+    for (let i = from, n = from * M * 4; i < to; i++) {
+      const row = i * M,
+        up = Math.max(0, i - 1) * M,
+        down = Math.min(N - 1, i + 1) * M;
       for (let j = 0; j < M; j++, n += 4) {
-        const at = (p, q) => d[Math.min(N - 1, Math.max(0, p)) * M + ((q + M) % M)];
-        a[n] = half(d[i * M + j]);
-        a[n + 1] = half(-(at(i, j + 1) - at(i, j - 1)) / (2 * DX));
-        a[n + 2] = half(-(at(i + 1, j) - at(i - 1, j)) / (2 * DX));
-        a[n + 3] = 0;
+        a[n] = half(d[row + j]);
+        a[n + 1] = half((d[row + (j ? j - 1 : M - 1)] - d[row + (j < M - 1 ? j + 1 : 0)]) / (2 * DX));
+        a[n + 2] = half((d[up + j] - d[down + j]) / (2 * DX));
       }
+    }
     this.bedTex.needsUpdate = true;
   }
 
@@ -349,7 +402,7 @@ export class World {
   plant(ys) {
     this.staked = !!ys;
     if (!ys) return;
-    const bed = this.change?.to || this.bed; // where the sand will be, if it's still on the move
+    const bed = this.fresh?.to || this.bed; // where the sand will be, if it's still on the move
     this.flags.children.forEach((f, k) => {
       const j = ((Math.round(ys[k] / DX) % M) + M) % M;
       let i = N - 1;
@@ -499,65 +552,32 @@ export class World {
     for (const n of ["position", "aNext", "aTint"]) this.current.geometry.attributes[n].needsUpdate = true;
   }
 
-  /** The current as the network read it, spread from its 96 by 40 pixels to the finer grid. */
-  setFlow(r) {
-    const a = this.flowTex.image.data.fill(0);
-    this.flow = null;
-    if (r) {
-      const um = new Float32Array(N * M),
-        vm = new Float32Array(N * M);
-      for (let i = 0, c = 0; i < N; i++)
-        for (let j = 0; j < M; j++, c++) {
-          const y = Math.min(94.999, i / 2),
-            p = (y | 0) * 40,
-            u = y % 1,
-            q = (j / 4) | 0,
-            s = (q + 1) % 40,
-            v = (j / 4) % 1;
-          const at = (f) => (f[p + q] * (1 - v) + f[p + s] * v) * (1 - u) + (f[p + 40 + q] * (1 - v) + f[p + 40 + s] * v) * u;
-          a[c * 4] = half((vm[c] = at(r.vm)));
-          a[c * 4 + 1] = half((um[c] = at(r.um)));
-        }
-      this.flow = { um, vm };
-    }
-    this.flowTex.needsUpdate = true;
+  makeNet() {
+    const g = new THREE.BufferGeometry(),
+      idx = [];
+    for (let i = 16; i < 88; i++)
+      for (let j = 0; j < 40; j++) {
+        const a = i * 40 + j;
+        if (j < 39) idx.push(a, a + 1);
+        if (i > 16) idx.push(a, a - 40);
+      }
+    g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(96 * 40 * 3), 3));
+    g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(96 * 40 * 4), 4));
+    g.setIndex(idx);
+    this.net = new THREE.LineSegments(
+      g,
+      new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, depthTest: false }),
+    );
+    this.net.frustumCulled = false;
+    this.net.renderOrder = 6;
+    this.scene.add(this.net);
   }
-
-  /** The network's idea of the seabed, drawn as a wire net over the real one. */
-  setGuess(r) {
-    this.setFlow(r);
-    if (!this.net) {
-      const g = new THREE.BufferGeometry(),
-        idx = [];
-      for (let i = 16; i < 88; i++)
-        for (let j = 0; j < 40; j++) {
-          const a = i * 40 + j;
-          if (j < 39) idx.push(a, a + 1);
-          if (i < 87) idx.push(a, a + 40);
-        }
-      g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(96 * 40 * 3), 3));
-      g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(96 * 40 * 4), 4));
-      g.setIndex(idx);
-      this.net = new THREE.LineSegments(
-        g,
-        new THREE.LineBasicMaterial({
-          vertexColors: true,
-          transparent: true,
-          depthWrite: false,
-          depthTest: false,
-        }),
-      );
-      this.net.frustumCulled = false;
-      this.net.renderOrder = 6;
-      this.scene.add(this.net);
-    }
-    this.guess = r;
-    this.grow = 0;
-    if (!r) return;
+  /** Draws rows `from` to `to` of what the network read: the seabed as a wire net, and the current in red on the sand. */
+  paintGuess(r, from, to) {
     const p = this.net.geometry.attributes.position,
       c = this.net.geometry.attributes.color;
-    for (let i = 0, n = 0; i < 96; i++)
-      for (let j = 0; j < 40; j++, n++) {
+    for (let i = Math.floor(from / 2); i < Math.min(96, to / 2); i++)
+      for (let j = 0, n = i * 40; j < 40; j++, n++) {
         const d = r.depth[n],
           o = Math.min(1, Math.max(0, (-r.um[n] - 0.12) / 0.3));
         p.setXYZ(n, j * 10 - WIDTH / 2, d > 0 ? -d * 6 : -d, i * 5 - SHORE);
@@ -570,6 +590,39 @@ export class World {
         );
       }
     p.needsUpdate = c.needsUpdate = true;
+    // the current goes from the reading's 96 by 40 pixels to the finer grid
+    const a = this.flowTex.image.data,
+      { um, vm } = (this.flow ||= { um: new Float32Array(N * M), vm: new Float32Array(N * M) });
+    for (let i = Math.floor(from), e = i * M; i < Math.min(N, to); i++)
+      for (let j = 0; j < M; j++, e++) {
+        const y = Math.min(94.999, i / 2),
+          q = (y | 0) * 40,
+          u = y % 1,
+          k = (j / 4) | 0,
+          s = (k + 1) % 40,
+          v = (j / 4) % 1;
+        const at = (f) => (f[q + k] * (1 - v) + f[q + s] * v) * (1 - u) + (f[q + 40 + k] * (1 - v) + f[q + 40 + s] * v) * u;
+        a[e * 4] = half((vm[e] = at(r.vm)));
+        a[e * 4 + 1] = half((um[e] = at(r.um)));
+      }
+    this.flowTex.needsUpdate = true;
+  }
+  /** Takes the last reading off the stage. */
+  forget() {
+    this.after = null;
+    this.settle();
+    this.guess = this.drawn = this.flow = null;
+    this.net.geometry.attributes.color.array.fill(0);
+    this.net.geometry.attributes.color.needsUpdate = true;
+    this.flowTex.image.data.fill(0);
+    this.flowTex.needsUpdate = true;
+  }
+  /** Shows a reading at once. */
+  setGuess(r) {
+    this.forget();
+    if (!r) return;
+    this.sweep({ guess: r });
+    this.settle();
   }
   showGuess(on) {
     this.guessOn = on;
@@ -583,18 +636,34 @@ export class World {
     this.camera.updateProjectionMatrix();
   }
 
+  /** Draws everything there is once, so that nothing has to be prepared the first time someone sees it. */
+  warm() {
+    const { glass, guessOn } = this;
+    this.glass = 0.6;
+    this.shown = 1;
+    this.guess ||= {};
+    this.flow ||= { um: new Float32Array(N * M), vm: new Float32Array(N * M) };
+    this.flags.children.forEach((f) => f.position.set(0, 4, 0));
+    this.flags.visible = this.staked = true;
+    this.u.uMark.value = 0.1;
+    this.swimmer.all.visible = true;
+    this.guessOn = true;
+    this.draw(this.times[1], 0);
+    Object.assign(this, { glass, guessOn, shown: 0, guess: null, flow: null, staked: false });
+    this.u.uMark.value = 0;
+    this.swimmer.all.visible = false;
+  }
+
   draw(simTime, dt) {
-    this.flowSand(dt);
+    this.move(dt);
     this.between(simTime);
     this.u.uTime.value = simTime;
     this.u.uGlass.value = this.glass;
     this.u.uLift.value = this.glass * 5;
     this.sea.material.depthWrite = this.glass < 0.5;
-    if (this.net) {
-      this.net.visible = !!this.guess && !!this.guessOn;
-      this.grow = Math.min(1, (this.grow || 0) + dt);
-      this.net.material.opacity = this.grow * this.netStrength; // the lines crowd together on a small stage
-    }
+    this.shown = Math.min(1, Math.max(0, (this.shown || 0) + (this.guessOn ? dt : -dt) * 3));
+    this.net.visible = this.shown > 0 && !!this.guess;
+    this.net.material.opacity = this.shown * this.netStrength; // the lines crowd together on a small stage
     this.wave(simTime);
     this.slab.visible = this.glass > 0.02;
     this.moveCurrent(dt);
