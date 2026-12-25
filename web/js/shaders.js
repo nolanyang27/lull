@@ -120,7 +120,7 @@ void main(){
   vec3 water = mix(body, sand, through);
   vec3 col = mix(water, refl, fres);
   float glit = pow(max(dot(reflect(-uSun, n), view),0.), mix(420., 90., clamp(dist/500.,0.,1.)));
-  col += vec3(1.,.78,.52)*glit*1.6;
+  col += vec3(1.,.78,.52)*glit*1.1;
   // foam, dragged by the water
   float f = foam*1.12; float edge = smoothstep(.16,.02,depth)*.55*smoothstep(0.,.05,depth);
   float cover = max(f, edge*.8*(1.-vFar));

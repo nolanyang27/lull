@@ -1,5 +1,5 @@
 // Thin wrapper around surf.wasm, plus the swimmers that ride on it.
-import { N, M, DX, WIDTH, SHORE, clamp } from "./beach.js";
+import { N, M, DX, WIDTH, SHORE, clamp, random, smooth } from "./beach.js";
 
 export const DT = 0.125;
 export const STATE = ["eta", "fluxx", "fluxy", "foam", "meanu", "meanv", "breaking"];
@@ -33,6 +33,9 @@ export class Surf {
       heap.subarray(x[f]() >> 2, (x[f]() >> 2) + 64),
     );
     this.swimmers = [];
+    this.froth = new Float32Array(N * M);
+    this.now = new Float32Array(N * M);
+    this.often = new Float32Array(N * M);
   }
   bed(d, fresh) {
     for (let i = 0; i < N; i++) this.depth.set(d.subarray(i * M, i * M + M), this.O + i * this.S);
@@ -59,6 +62,21 @@ export class Surf {
       out.set(this[f].subarray(this.O + i * this.S, this.O + i * this.S + M), i * M);
     return out;
   }
+  /**
+   * Foam to draw. Fresh foam fades over fifteen seconds or so, and a thin lace stays
+   * wherever waves have kept breaking, as it does on a real sandbar.
+   */
+  linger(seconds) {
+    const keep = Math.exp(-seconds / 15),
+      f = this.read("foam", this.now),
+      often = this.read("breaking", this.often),
+      s = this.froth;
+    for (let n = 0; n < s.length; n++) {
+      const g = smooth(0.12, 0.36, often[n]);
+      s[n] = Math.max(f[n] * (0.35 + 0.65 * g), s[n] * keep, 0.62 * g);
+    }
+    return s;
+  }
   at(f, x, y) {
     const a = clamp(x / DX, 0, N - 1.001),
       b = (((y / DX) % M) + M) % M,
@@ -75,6 +93,7 @@ export class Surf {
   step(n) {
     for (; n > 0; n--) {
       this.x.step(1);
+      if (Math.round(this.time / DT) % 4 === 0) this.linger(4 * DT);
       for (const s of this.swimmers) if (!s.done) swim(this, s);
     }
   }
@@ -95,8 +114,8 @@ export function swim(surf, s) {
     const across = Math.abs(s.y - s.y0);
     if (!s.turned && across > 20 && (across > 50 || surf.at("meanu", s.x, s.y) > -0.1)) s.turned = true;
     if (s.turned) {
-      u += s.speed * 0.9;
-      v += s.speed * s.side * (across < 80 ? 0.44 : 0);
+      u += s.speed * 0.8;
+      v += s.speed * s.side * (across < 130 ? 0.6 : 0);
     } else v += s.speed * s.side;
   }
   s.x = clamp(s.x + u * DT, 5, SHORE + 20);
@@ -104,6 +123,18 @@ export function swim(surf, s) {
   s.far = Math.max(s.far, SHORE - s.x);
   s.path += Math.hypot(u, v) * DT;
   if (h < 0.55 && s.t > 3 && s.plan !== "drift") s.done = "ashore";
+}
+/** The same crowd for each plan, scattered over the gap. Whether someone turns left or right is a coin toss. */
+export function crowd(gap, each = 24, speed = 0.5, seed = 12) {
+  const r = random(seed),
+    list = [];
+  for (let k = 0; k < each; k++) {
+    const x = SHORE - 58 - r() * 26,
+      y = gap - 18 + r() * 32,
+      side = r() < 0.5 ? -1 : 1;
+    for (const plan of ["in", "along", "drift"]) list.push({ x, y, plan, side, speed });
+  }
+  return list;
 }
 export const person = (x, y, plan = "drift", side = 1, speed = 0.5) => ({
   x,

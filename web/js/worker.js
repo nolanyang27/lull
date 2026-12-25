@@ -11,13 +11,15 @@ let surf,
   filming = false,
   last = 0,
   owed = 0,
-  lastRead = 0;
+  lastRead = 0,
+  id = 0,
+  restart = Infinity;
 const cam = new Camera(),
   P = N * M;
 
 function frame() {
   const eta = surf.read("eta", new Float32Array(P)),
-    foam = surf.read("foam", new Float32Array(P));
+    foam = surf.froth.slice();
   const um = surf.read("meanu", new Float32Array(P)),
     vm = surf.read("meanv", new Float32Array(P));
   const people = surf.swimmers.map(({ x, y, x0, y0, t, far, done, plan }) => ({
@@ -30,7 +32,7 @@ function frame() {
     done,
     plan,
   }));
-  postMessage({ frame: { eta, foam, um, vm, time: surf.time, people } }, [
+  postMessage({ frame: { eta, foam, um, vm, time: surf.time, people, id } }, [
     eta.buffer,
     foam.buffer,
     um.buffer,
@@ -61,6 +63,10 @@ function tick() {
     surf.step(1);
     owed -= DT;
     done++;
+    if (surf.time > restart) {
+      surf.x.average(); // forget the current of the beach before
+      restart = Infinity;
+    }
     if (filming && Math.round(surf.time / DT) % 4 === 0) film();
   }
   if (done) frame();
@@ -72,11 +78,13 @@ onmessage = ({ data: m }) => {
     owed = 0;
     last = performance.now();
   }
+  if (m.drop) id = m.id;
   if (m.drop) surf.swimmers = m.drop.map((p) => person(p.x, p.y, p.plan, p.side, p.speed));
   if (m.sea) surf.waves(makeSea(m.sea));
   if (m.beach) {
     bed = makeBeach(m.beach);
     surf.bed(bed, false);
+    restart = surf.time + 50;
   }
   if (m.beach || m.sea || "film" in m) {
     cam.clear();
@@ -94,7 +102,8 @@ bed = makeBeach();
 surf.bed(bed, true);
 surf.waves(makeSea());
 surf.restore(bin, info);
-surf.step(1);
+surf.linger(0);
+surf.step(24);
 last = performance.now();
 frame();
 postMessage({ ready: true });

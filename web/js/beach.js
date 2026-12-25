@@ -32,7 +32,7 @@ const around = (y, c) => {
 /** A sandbar 105 m out, cut by channels. Depth is in metres, negative on dry sand. */
 export function makeBeach({
   bar = 1.6,
-  channels = [{ y: 235, wide: 24, deep: 0.92, skew: 0.12 }],
+  channels = [{ y: 235, wide: 32, deep: 1.15, skew: 0.12 }],
   out = 74,
   tide = 0,
 } = {}) {
@@ -66,7 +66,7 @@ export function wavenumber(w, d) {
 }
 
 /** Random directional waves from a JONSWAP spectrum, as [amplitude, kx, ky, frequency, phase]. */
-export function makeSea({ height = 1.25, period = 9, angle = 2, spread = 9, count = 24, seed = 7 } = {}) {
+export function makeSea({ height = 1.1, period = 10, angle = 2, spread = 9, count = 24, seed = 7 } = {}) {
   const r = random(seed),
     normal = () => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
   const fp = 1 / period,

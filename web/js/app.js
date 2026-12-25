@@ -1,5 +1,6 @@
 import { World, place } from "./world.js";
 import { N, M, DX, SHORE, WIDTH, makeBeach, makeSea, clamp, smooth } from "./beach.js";
+import { crowd } from "./model.js";
 import { ROWS, COLS } from "./read.js";
 import * as THREE from "../vendor/three.js";
 
@@ -8,7 +9,8 @@ const $ = (q) => document.querySelector(q),
   still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const world = new World(canvas, makeSea()),
   worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
-const beach = { channels: [{ y: 235, wide: 24, deep: 0.92, skew: 0.12 }] };
+const HOME = { y: 235, wide: 32, deep: 1.15, skew: 0.12 };
+const beach = { channels: [{ ...HOME }] };
 let bed = makeBeach(beach);
 world.setBed(bed);
 
@@ -45,7 +47,25 @@ function drop(list, kind) {
     return { ...p, body: b, tag, name: p.name };
   });
   run = { kind, people, over: false, id: Math.random() };
-  send({ drop: list });
+  send({ drop: list, id: run.id });
+}
+function clear() {
+  world.clearPeople();
+  $("#tags").innerHTML = "";
+  run = null;
+  send({ drop: [], id: 0 });
+}
+function buttons(...list) {
+  const acts = $("#acts");
+  acts.hidden = false;
+  acts.innerHTML = "";
+  for (const [label, cls, fn] of list) {
+    const e = document.createElement("button");
+    e.className = cls;
+    e.textContent = label;
+    e.onclick = fn;
+    acts.append(e);
+  }
 }
 const metres = (x) => Math.max(0, Math.round(x)),
   clockText = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
@@ -55,6 +75,7 @@ function chosen(x, y) {
   x = clamp(x, SHORE - 140, SHORE - 12);
   drop([{ x, y: y0, plan: "drift", kind: "you", name: "You" }], "hero");
   run.start = SHORE - x;
+  $("#stakes").hidden = true;
   $("#say").textContent = "You’re floating. Don’t swim, just watch.";
   $("#big").classList.add("live");
   $("#acts").hidden = true;
@@ -66,70 +87,57 @@ function judge(p) {
     moved = out - start,
     gap = beach.channels[0].y;
   const near = Math.abs(((p.y0 - gap + WIDTH * 1.5) % WIDTH) - WIDTH / 2) < 45;
+  const trip = `You started ${metres(start)} m out. In ${clockText(p.t)}, the water took you to ${metres(out)} m`;
   let text = "";
   if (moved > 45)
     text = near
-      ? `In ${clockText(p.t)}, the water carried you ${metres(moved)} m out to sea. You didn’t swim a stroke. You were in the calm strip.`
-      : `In ${clockText(p.t)}, the water carried you along the beach, into the calm strip and ${metres(moved)} m out to sea.`;
+      ? `${trip}. You didn’t swim a stroke. You were in the calm strip.`
+      : `${trip}, along the beach and out through the calm strip.`;
   else if (p.t > 100)
     text =
       moved < -8
-        ? `The waves pushed you ${metres(-moved)} m back toward the sand. White water looks rough, but here it carries you in. Now try the calm strip.`
-        : `${clockText(p.t)} later you’re still about ${metres(out)} m from the sand. Now try the calm strip.`;
+        ? `${trip}. The waves were pushing you in. White water can knock you over, but it was heading for the beach.`
+        : `${trip}. You’ve hardly moved.`;
   if (!text) return;
   run.over = true;
   setSpeed(1);
   $("#say").textContent = text;
-  const acts = $("#acts");
-  acts.hidden = false;
-  acts.innerHTML = "";
-  const b = (label, cls, fn) => {
-    const e = document.createElement("button");
-    e.className = cls;
-    e.textContent = label;
-    e.onclick = fn;
-    acts.append(e);
-  };
-  if (moved > 45) b("Why? Look underneath", "main", () => $("#under").scrollIntoView());
-  else b("Drop me in the calm strip", "main", () => chosen(SHORE - 52, 222));
-  b("Try somewhere else", "quiet", reset);
+  buttons(
+    moved > 45
+      ? ["Why? Look underneath", "main", () => $("#under").scrollIntoView()]
+      : ["Now try the calm strip", "main", calm],
+    ["Start over", "quiet", reset],
+  );
 }
+const calm = () => chosen(SHORE - 52, 222),
+  white = () => chosen(SHORE - 75, 150);
 function reset() {
   $("#big").classList.remove("live");
   $("#big").textContent = "Where would you swim?";
-  world.clearPeople();
-  $("#tags").innerHTML = "";
-  run = null;
-  send({ drop: [] });
+  clear();
+  $("#stakes").hidden = false;
   $("#say").textContent = "Tap the water. The current will do the rest.";
-  $("#acts").hidden = true;
+  buttons(["Drop me in the calm strip", "main", calm], ["In the white water", "quiet", white]);
   setSpeed(1);
 }
-$("#calm").onclick = () => chosen(SHORE - 52, 222);
-$("#white").onclick = () => chosen(SHORE - 60, 120);
 let down = null;
 canvas.addEventListener("pointerdown", (e) => (down = [e.clientX, e.clientY]));
 canvas.addEventListener("pointerup", (e) => {
-  if (scene !== "hero" || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 8) return;
+  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 8) return;
+  if (scene !== "hero" && scene !== "spot") return;
   const p = world.pick((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
-  if (p && p.x < SHORE - 6 && p.x > SHORE - 400) chosen(p.x, p.y);
+  if (!p || p.x > SHORE - 6 || p.x < SHORE - 400) return;
+  if (scene === "hero") chosen(p.x, p.y);
+  else answer(p);
 });
 
-const EACH = 24,
-  SWIM = 0.5;
+const EACH = 24;
 $("#go").onclick = () => {
-  const y = beach.channels[0].y,
-    list = [];
-  for (let k = 0; k < EACH; k++)
-    for (const plan of ["in", "along", "drift"])
-      list.push({
-        x: SHORE - 60 - (k % 4) * 7,
-        y: y - 17 + (k % 6) * 6,
-        plan,
-        side: k % 2 ? 1 : -1,
-        speed: SWIM,
-      });
-  drop(list, "out");
+  drop(crowd(beach.channels[0].y, EACH), "out");
+  if (innerWidth < 760) {
+    const card = $("#out .card").getBoundingClientRect();
+    scrollBy({ top: card.top - innerHeight * 0.44, behavior: "smooth" });
+  }
   $("#go").disabled = true;
   setSpeed(10);
 };
@@ -152,9 +160,69 @@ function race(people) {
   setSpeed(1);
   $("#go").disabled = false;
   $("#go").textContent = "Run it again";
-  $("#verdict").textContent =
-    `After five minutes, ${count.in} of the ${EACH} who fought the current were back on the sand, against ${count.along} of the ${EACH} who swam sideways first. Floating didn’t bring ${count.drift ? "most people" : "anyone"} in here, but it saves your strength while you wave for help.`;
+  $("#verdict").innerHTML =
+    `<b>Float first. Then swim sideways if you can.</b> This time ${count.in} of the ${EACH} who fought the current got back in five minutes, against ${count.along} of the ${EACH} who went sideways. Floating won’t always bring you in, but it keeps you breathing while you wave for help.`;
 }
+
+// ---- find the rip on beaches you haven't seen ----
+const game = { round: 0, found: 0, state: "off", since: 0 };
+function sail(channel, height) {
+  beach.channels[0] = channel;
+  bed = makeBeach(beach);
+  world.setBed(bed);
+  world.setGuess(null);
+  const waves = { height };
+  world.setWaves(makeSea(waves));
+  send({ beach, sea: waves });
+}
+const home = () => sail({ ...HOME, y: +$("#gap").value }, +$("#hs").value);
+function nextBeach() {
+  if (game.round >= 3) game.round = game.found = 0;
+  game.round++;
+  clear();
+  const old = beach.channels[0].y;
+  let y = old;
+  while (Math.abs(y - old) < 35) y = 138 + Math.random() * 124;
+  sail(
+    { y, wide: 26 + Math.random() * 9, deep: 1.1, skew: Math.random() * 0.3 - 0.15 },
+    1 + Math.random() * 0.2,
+  );
+  game.state = "settling";
+  game.since = latest ? latest.time : 0;
+  $("#spotsay").textContent = `Beach ${game.round} of 3. Making new sand and letting the waves settle…`;
+  $("#next").hidden = true;
+  setSpeed(14);
+}
+function settle() {
+  if (game.state !== "settling" || !latest || latest.time - game.since < 125) return;
+  game.state = "asking";
+  setSpeed(1);
+  $("#spotsay").textContent = `Beach ${game.round} of 3. Where’s the rip? Tap it.`;
+}
+/** Where water leaves fastest between 40 and 130 m from the sand. */
+function strongest() {
+  let best = [0, 0];
+  for (let i = Math.round((SHORE - 130) / DX); i < (SHORE - 40) / DX; i++)
+    for (let j = 0; j < M; j++) if (latest.um[i * M + j] < best[0]) best = [latest.um[i * M + j], j * DX];
+  return best;
+}
+function answer(p) {
+  if (game.state !== "asking") return;
+  game.state = "shown";
+  const [speed_, y] = strongest(),
+    off = p.y - y;
+  drop([{ x: p.x, y: p.y, plan: "drift", kind: "you", name: "Your pick" }], "spot");
+  const right = Math.abs(off) < 32;
+  game.found += right;
+  $("#spotsay").textContent =
+    (right
+      ? `Yes. The water there is leaving at ${(-speed_).toFixed(1)} m a second.`
+      : `Not there. The rip is ${metres(Math.abs(off))} m to the ${off > 0 ? "left" : "right"}.`) +
+    (game.round === 3 ? ` You found ${game.found} of 3.` : "");
+  $("#next").textContent = game.round === 3 ? "Play again" : "Next beach";
+  $("#next").hidden = false;
+}
+$("#next").onclick = nextBeach;
 
 // ---- small maps ----
 const palette = (d) => {
@@ -245,17 +313,11 @@ function drawRead(r) {
   $("#reading").textContent =
     `After ${r.seconds} seconds of waves, the seabed is off by ${Math.round((e / n) * 100)} cm on average` +
     (best[0] < -0.12
-      ? `, and the strongest rip it sees is ${off < 5 ? "exactly where the real one is" : `${off} m from the real one`}.`
+      ? `, and the strongest rip it sees is ${off <= 10 ? "within 10 m of the real one, along the beach" : `${off} m from the real one`}.`
       : ". It doesn’t see a rip.");
 }
 const change = () => {
-  beach.channels[0].y = +$("#gap").value;
-  bed = makeBeach(beach);
-  world.setBed(bed);
-  world.setGuess(null);
-  const sea = { height: +$("#hs").value };
-  world.setWaves(makeSea(sea));
-  send({ beach, sea });
+  home();
   drawTrue();
   $("#reading").textContent = "Watching the water…";
 };
@@ -266,8 +328,12 @@ const V = (...a) => new THREE.Vector3(...a);
 const shots = {
   // position, target, how much of glass mode; first wide, then tall screens
   hero: [
-    [V(6, 33, 74), V(18, -4, -62), 0],
-    [V(26, 40, 78), V(30, 0, -60), 0],
+    [V(30, 44, 72), V(30, 0, -80), 0],
+    [V(32, 52, 78), V(32, 0, -62), 0],
+  ],
+  spot: [
+    [V(0, 46, 78), V(0, 0, -78), 0],
+    [V(0, 58, 92), V(0, 0, -58), 0],
   ],
   under: [
     [V(-205, 170, 165), V(-62, -30, -92), 1],
@@ -298,12 +364,7 @@ function enter(name) {
   scene = name;
   if (old === "hero" && name !== "hero" && run && run.kind === "hero") run.over = true;
   if (name === "read") {
-    if (run) {
-      world.clearPeople();
-      $("#tags").innerHTML = "";
-      run = null;
-      send({ drop: [] });
-    }
+    if (run) clear();
     send({ film: true });
     setSpeed(8);
     drawTrue();
@@ -311,6 +372,16 @@ function enter(name) {
   if (old === "read") {
     send({ film: false });
     setSpeed(1);
+  }
+  if (old === "spot") {
+    game.state = "off";
+    clear();
+    home();
+    setSpeed(name === "read" ? 8 : 1);
+  }
+  if (name === "spot") {
+    game.round = game.found = 0;
+    nextBeach();
   }
   if (name === "hero" && old !== "hero") reset();
   world.showGuess(name === "read");
@@ -320,6 +391,7 @@ function enter(name) {
 function aim(dt, t) {
   const tall = innerWidth < innerHeight * 0.9,
     [p, l, g] = shots[scene][tall ? 1 : 0];
+  const goal = scene === "spot" && game.state === "shown" ? 0.9 : g;
   let P = p.clone(),
     L = l.clone();
   const sway = still ? 0 : 1;
@@ -334,7 +406,7 @@ function aim(dt, t) {
   const k = first ? 1 : 1 - Math.exp(-dt * 1.7);
   eye.lerp(P, k);
   look.lerp(L, k);
-  glass += (g - glass) * (first ? 1 : 1 - Math.exp(-dt * 2.2));
+  glass += (goal - glass) * (first ? 1 : 1 - Math.exp(-dt * 2.2));
   first = false;
   world.camera.position.copy(eye);
   world.camera.lookAt(look);
@@ -378,7 +450,7 @@ function loop(now) {
     while (queue.length && (!world.times || world.times[1] < clock)) {
       const f = queue.shift();
       world.push(f.eta, f.foam, f.um, f.vm, f.time);
-      follow(f.people);
+      follow(f);
       if (!queue.length) {
         queue.push(f);
         break;
@@ -392,19 +464,20 @@ function loop(now) {
   tags();
   requestAnimationFrame(loop);
 }
-function follow(people) {
-  if (!run || people.length !== run.people.length) return;
+function follow({ people, id }) {
+  settle();
+  if (!run || id !== run.id) return;
   people.forEach((p, i) => {
     run.people[i].now = p;
     world.movePerson(run.people[i].body, p.x, p.y);
   });
-  if (run.kind === "hero") {
+  if (run.kind === "hero" && !run.over) {
     const m = `${metres(SHORE - people[0].x)} m out`;
     if ($("#big").textContent !== m) $("#big").textContent = m;
   }
   if (!run.over) {
     if (run.kind === "hero") judge(people[0]);
-    else race(people);
+    else if (run.kind === "out") race(people);
   }
 }
 setInterval(() => {
@@ -426,7 +499,7 @@ function tags() {
     const q = world.project(p.body.pos.clone().add(V(0, 2.4, 0))),
       out = metres(SHORE - p.now.x);
     p.tag.hidden = !q.front || q.x < 0 || q.x > 1;
-    p.tag.textContent = p.now.done ? `${p.name}: ashore` : `${p.name} · ${out} m out`;
+    p.tag.textContent = run.over || run.kind === "spot" ? p.name : `${p.name} · ${out} m out`;
     let x = q.x * W,
       y = q.y * H - 26;
     for (const u of used) if (Math.abs(u[0] - x) < 150 && Math.abs(u[1] - y) < 34) y = u[1] - 36;

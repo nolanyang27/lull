@@ -30,7 +30,7 @@ def read(net, video):
 
 def compare(depth, day="nov16"):
     """Score on the standard method's own grid, where the survey, it and Lull all have a value."""
-    xs, ys, z, _ = duck.survey()
+    xs, ys, z = duck.survey()[:3]
     tide = duck.TIDE[day]
     cx, cy, ch, ce = duck.cbathy()
     truth = Grid((ys, xs), tide - z, bounds_error=False)

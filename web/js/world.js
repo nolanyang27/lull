@@ -61,7 +61,7 @@ export class World {
       uTime: { value: 0 },
       uGlass: { value: 0 },
       uLift: { value: 0 },
-      uSun: { value: new THREE.Vector3(-0.42, 0.21, -0.88).normalize() },
+      uSun: { value: new THREE.Vector3(-0.7, 0.22, -0.68).normalize() },
       uEye: { value: this.camera.position },
       uSea: { value: null },
       uBed: { value: null },
