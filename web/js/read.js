@@ -1,4 +1,5 @@
 // Reads the seabed from the surface: a virtual camera, wave features, and the network.
+import { unzip } from "./pack.js";
 import { N, M, DX } from "./beach.js";
 
 export const ROWS = N / 2,
@@ -246,18 +247,19 @@ export function blend(feat) {
   return out;
 }
 
-/** Runs the trained network. `spec` lists the tensors in the weight file. */
+/** Runs the trained network. `spec` lists the tensors in the weight file, which sim/export.py packs. */
 export class Reader {
-  static async load(wasm, weights, spec) {
-    const { instance } = await WebAssembly.instantiate(wasm, {});
+  static async load(wasm, packed, spec) {
+    const [{ instance }, bytes] = await Promise.all([WebAssembly.instantiate(wasm, {}), unzip(packed)]),
+      count = bytes.length / 2;
     const r = new Reader();
     r.x = instance.exports;
     r.spec = spec;
-    r.room(weights.byteLength * 2 + 1e6);
+    r.room(count * 4 + 1e6);
     r.top = r.x.base();
     r.at = {};
     const f = new Float32Array(r.x.memory.buffer),
-      q = new Int16Array(weights);
+      q = Int16Array.from({ length: count }, (_, k) => bytes[k] | (bytes[count + k] << 8));
     for (const { name, start, size, scale } of spec.tensors) {
       const p = r.alloc(size);
       for (let k = 0; k < size; k++)

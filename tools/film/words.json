@@ -42,7 +42,7 @@
  {
   "part": "duck",
   "at": 6.8,
-  "text": "Lull reads it live in the browser, and ends up 30 centimeters off. The standard method gets 27. A guess with no video gets 56."
+  "text": "Lull reads it live in the browser, and ends up 29 centimeters off. The standard method gets 27. A guess with no video gets 56."
  },
  {
   "part": "days",
@@ -52,7 +52,7 @@
  {
   "part": "days",
   "at": 8.2,
-  "text": "Nobody measured them, so we can’t say it’s right. Its depths were worse that day, 63 centimeters off."
+  "text": "Nobody measured them, so we can’t say it’s right. Its depths were worse that day, 69 centimeters off."
  },
  {
   "part": "film",
@@ -77,12 +77,12 @@
  {
   "part": "network",
   "at": 0.4,
-  "text": "So a neural network weighs all the timings together. It trained on 2,260 simulated beaches. Here it’s off by 8 centimeters."
+  "text": "So a neural network weighs all the timings together. It trained on 2,920 simulated beaches. Here it’s off by 8 centimeters."
  },
  {
   "part": "yours",
   "at": 0.4,
-  "text": "You can try your own clip. Mark a patch of sea, say how big it is, and Lull paints the depths back on. This one is Duck, redrawn at a slant: 27 centimeters off."
+  "text": "You can try your own clip. Mark a patch of sea, say how big it is, and Lull paints the depths back on. This one is Duck, redrawn at a slant: 31 centimeters off."
  },
  {
   "part": "guard",
@@ -97,7 +97,7 @@
  {
   "part": "wall",
   "at": 7.2,
-  "text": "It was 26 centimeters off on average. A guess with no video is 72 off."
+  "text": "It was 22 centimeters off on average. A guess with no video is 71 off."
  },
  {
   "part": "moves",
