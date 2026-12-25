@@ -6,7 +6,7 @@ Lull reads the seabed from the waves. It takes two minutes of video of the sea a
 
 ![Four views from the page: Lull's reading drawn over the real seabed, the film it works from, two pixels being compared, and the maps inside the network](docs/lull.jpg)
 
-The page goes through the algorithm in order, with live data and the code for each step:
+The page opens with one question, where would you swim? Click the water and the simulated current carries you. Then it lifts the water off and goes through the algorithm in order, with live data and the code for each step:
 
 1. **Sea.** A wave model makes a beach where the answer is known (`sim/surf.c`).
 2. **Film.** A pretend camera films it: 40 pixels across, two frames a second, no depth anywhere (`Camera` in `web/js/read.js`).
@@ -54,7 +54,7 @@ cBathy is better overall. Lull is closer in the shallowest water, though that co
 
 This was not a blind test. Early versions did badly at Duck, and comparing its video with the simulated ones showed why: our waves came from too few directions, our cameras were too clean, and a 17-minute recording is smoother than the 2 to 4 minute clips used in training. All three were changed. The network was never trained on Duck.
 
-The toolbox has a second recording, from 18 November. Lull does worse on it: 63 cm, mostly by reading the deeper water as too shallow. The only survey to compare with was two days old by then, so some of that may be sand that moved.
+The toolbox has a second recording, from 18 November. Lull does worse on it: 63 cm, mostly by reading the deeper water as too shallow. That is worse than the 57 cm from a guess with no video. The only survey to compare with was two days old by then, so some of that may be sand that moved.
 
 ## What it cannot do
 

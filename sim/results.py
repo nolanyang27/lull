@@ -70,6 +70,8 @@ score["two days later"] = compare(read(net, duck.video("nov18"))[0], "nov18")["l
 line = np.array([sx[np.where(tide - z[j] > 0.1)[0][0]] for j in range(len(sy))])
 away = (duck.XS[:96, None] - np.interp(duck.YS[:200], sy, line)[None]) / 5
 score["no video"] = compare(plain(away))["lull"]
+line = np.array([sx[np.where(duck.TIDE["nov18"] - z[j] > 0.1)[0][0]] for j in range(len(sy))])
+score["two days later, no video"] = compare(plain((duck.XS[:96, None] - np.interp(duck.YS[:200], sy, line)[None]) / 5), "nov18")["lull"]
 print(json.dumps(score, indent=1), sim["no video"])
 g = lambda f: Grid((duck.YS[:200], duck.XS[:96][::-1]), f[::-1].T, bounds_error=False)(P)
 frame = v[900][rows][:, 50:151]

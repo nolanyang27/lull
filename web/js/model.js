@@ -1,5 +1,5 @@
 // Thin wrapper around surf.wasm.
-import { N, M, DX, clamp, smooth } from "./beach.js";
+import { N, M, DX, SHORE, clamp, smooth } from "./beach.js";
 
 export const DT = 0.125;
 export const STATE = ["eta", "fluxx", "fluxy", "foam", "meanu", "meanv", "breaking"];
@@ -35,6 +35,11 @@ export class Surf {
     this.froth = new Float32Array(N * M);
     this.now = new Float32Array(N * M);
     this.often = new Float32Array(N * M);
+    this.you = null; // someone floating, and where they have got to
+  }
+  /** Puts one person in the water. They only float: the simulated current moves them. */
+  drop(x, y, id) {
+    this.you = { x, y, id, t: 0 };
   }
   bed(d, fresh) {
     for (let i = 0; i < N; i++) this.depth.set(d.subarray(i * M, i * M + M), this.O + i * this.S);
@@ -94,6 +99,13 @@ export class Surf {
     for (; n > 0; n--) {
       this.x.step(1);
       if (Math.round(this.time / DT) % 4 === 0) this.linger(4 * DT);
+      const p = this.you;
+      if (!p) continue;
+      const u = this.at("velx", p.x, p.y),
+        v = this.at("vely", p.x, p.y);
+      p.x = clamp(p.x + u * DT, 5, SHORE + 20);
+      p.y += v * DT;
+      p.t += DT;
     }
   }
 }

@@ -131,7 +131,8 @@ header {
 #ink,
 .flat #sea,
 .flat #maps,
-[data-step="sea"] #maps {
+[data-step="sea"] #maps,
+[data-step="swim"] #maps {
   opacity: 0;
   pointer-events: none;
 }
@@ -228,6 +229,49 @@ header {
 }
 .go:hover {
   background: #133d4b;
+}
+button.go {
+  font: inherit;
+  font-weight: 650;
+  border: 2px solid var(--ink);
+  cursor: pointer;
+}
+.go.plain {
+  background: none;
+  color: var(--ink);
+}
+.go.plain:hover {
+  background: #fff;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+[data-step="swim"] #sea {
+  cursor: crosshair;
+}
+.trio {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+  margin: 6px 0;
+}
+.trio dt {
+  font-size: clamp(30px, 3vw, 46px);
+}
+.trio dd {
+  font-size: 15px;
+  line-height: 1.35;
+}
+.fold summary {
+  font-weight: 650;
+  margin: 0;
+}
+.fold[open] summary {
+  margin-bottom: 12px;
+}
+.fold .gloss {
+  margin-top: 12px;
 }
 .code {
   max-width: 660px;

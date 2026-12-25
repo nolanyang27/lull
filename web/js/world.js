@@ -56,6 +56,8 @@ function grid(rows, cols, z0, z1, x0, warp) {
   return g;
 }
 
+const SWELL = 1.25; // waves are drawn this much taller, here and in the sea shader
+
 export class World {
   constructor(canvas, waves) {
     const r = (this.renderer = new THREE.WebGLRenderer({
@@ -173,6 +175,7 @@ export class World {
     add(wall, mat(skirt, { side: THREE.DoubleSide }), 0);
     this.slab = add(wall, mat(water, { side: THREE.DoubleSide, transparent: true, depthWrite: false }), 1);
     this.makeCurrent();
+    this.makeSwimmer();
     this.glass = 0;
     this.netStrength = 1;
     this.flow = null;
@@ -209,6 +212,7 @@ export class World {
       a[n + 1] = half(foam[c]);
     }
     t.needsUpdate = true;
+    this.eta = eta;
     this.pass.uniforms.uA.value = this.frames[0];
     this.pass.uniforms.uB.value = t;
     this.times = [this.times ? this.times[1] : time, time];
@@ -283,6 +287,87 @@ export class World {
     this.current.frustumCulled = false;
     this.current.renderOrder = 3;
     this.scene.add(this.current);
+  }
+
+  /** You: a yellow head, a ring to find it by, and the path so far. */
+  makeSwimmer() {
+    const flat = (o) =>
+      new THREE.MeshBasicMaterial({ color: 0xffc93c, transparent: true, opacity: o, depthTest: false, depthWrite: false });
+    const head = new THREE.Mesh(new THREE.SphereGeometry(1.4, 20, 12), flat(1)),
+      ring = new THREE.Mesh(new THREE.RingGeometry(2.6, 3.1, 40), flat(0.9)),
+      path = new THREE.Mesh(new THREE.BufferGeometry(), flat(0.95));
+    ring.rotation.x = -Math.PI / 2;
+    head.position.y = 0.4;
+    const g = new THREE.Group();
+    g.add(head, ring);
+    path.geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(600 * 3), 3));
+    path.geometry.setIndex(Array.from({ length: 299 * 6 }, (_, k) => ((k / 6) | 0) * 2 + [0, 1, 2, 2, 1, 3][k % 6]));
+    path.material.side = THREE.DoubleSide;
+    path.frustumCulled = false;
+    path.renderOrder = 7;
+    head.renderOrder = ring.renderOrder = 8;
+    const all = new THREE.Group().add(g, path);
+    this.scene.add(all);
+    this.swimmer = { all, g, ring, path, n: 0, at: null, tile: 0 };
+    this.drop(null);
+  }
+  /** Puts the swimmer down at once at `p`, in simulation metres, or takes them out of the water. */
+  drop(p) {
+    const s = this.swimmer;
+    s.all.visible = !!p;
+    s.n = 0;
+    s.at = s.last = null;
+    s.path.geometry.setDrawRange(0, 0);
+    if (!p) return;
+    s.tile = Math.floor(p.y / WIDTH) * WIDTH; // the sea repeats sideways, and they may be in a copy
+    this.float(p);
+    this.ride(s);
+    s.g.position.copy(s.at);
+    if ("high" in p) s.g.position.y = p.high; // exactly under the pointer, then it bobs
+  }
+  /** Moves them along to `p` and draws the path behind them. */
+  float(p) {
+    const s = this.swimmer,
+      x = p.y - WIDTH / 2,
+      z = p.x - SHORE;
+    s.at = new THREE.Vector3(x, 0, z);
+    const step = s.last && s.at.clone().sub(s.last);
+    if (s.n > 298 || (step && step.length() < 1.5)) return;
+    const a = s.path.geometry.attributes.position,
+      side = step ? step.normalize().multiplyScalar(0.55) : new THREE.Vector3();
+    a.setXYZ(s.n * 2, x - side.z, 0.7, z + side.x);
+    a.setXYZ(s.n * 2 + 1, x + side.z, 0.7, z - side.x);
+    a.needsUpdate = true;
+    s.last = s.at.clone();
+    s.path.geometry.setDrawRange(0, s.n * 6);
+    s.n++;
+  }
+  /** How high the drawn water is at a point of the scene. */
+  height(x, z) {
+    if (!this.eta) return 0;
+    const i = Math.min(N - 1, Math.max(0, Math.round((z + SHORE) / DX))),
+      j = ((Math.round((x + WIDTH / 2) / DX) % M) + M) % M;
+    return Math.max(this.eta[i * M + j], -this.bed[i * M + j]) * SWELL;
+  }
+  ride(s) {
+    s.at.y = this.height(s.at.x, s.at.z);
+  }
+  /** What a point of the stage lands on: the first water or sand its line of sight meets, in simulation metres. */
+  pick(nx, ny) {
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2(nx, ny), this.camera);
+    const { origin: o, direction: d } = ray.ray;
+    if (d.y > -0.005) return null;
+    let t = (3 - o.y) / d.y; // nothing stands higher than 3 m near the water
+    const over = (t) => o.y + d.y * t - this.height(o.x + d.x * t, o.z + d.z * t);
+    while (over(t) > 0) t += 0.5;
+    let a = t - 0.5;
+    for (let k = 0; k < 8; k++) {
+      const m = (a + t) / 2;
+      if (over(m) > 0) a = m;
+      else t = m;
+    }
+    return { x: o.z + d.z * t + SHORE, y: o.x + d.x * t + WIDTH / 2, high: o.y + d.y * t };
   }
 
   moveCurrent(dt) {
@@ -442,6 +527,15 @@ export class World {
     }
     this.slab.visible = this.glass > 0.02;
     this.moveCurrent(dt);
+    const s = this.swimmer;
+    if (s.at) {
+      const k = (performance.now() / 1400) % 1;
+      this.ride(s);
+      s.g.position.lerp(s.at, 1 - Math.exp(-dt * 12));
+      s.ring.scale.setScalar(1 + k);
+      s.ring.material.opacity = 1 - k;
+      s.all.position.x = -s.tile * this.glass; // the block of seabed shows only one copy
+    }
     this.renderer.setRenderTarget(this.target);
     this.renderer.render(this.passScene, this.camera);
     this.renderer.setRenderTarget(null);

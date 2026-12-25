@@ -23,7 +23,7 @@ function frame() {
     vm = surf.read("meanv", new Float32Array(P));
   const sure = Math.min(1, (surf.time - fresh) / 30) ** 2; // a short average is mostly waves
   if (sure < 1) for (const a of [um, vm]) a.forEach((v, n) => (a[n] = v * sure));
-  postMessage({ frame: { eta, foam, um, vm, time: surf.time } }, [
+  postMessage({ frame: { eta, foam, um, vm, time: surf.time, you: surf.you && { ...surf.you } } }, [
     eta.buffer,
     foam.buffer,
     um.buffer,
@@ -78,6 +78,7 @@ const answer = (m) => {
     owed = 0;
     last = performance.now();
   }
+  if ("drop" in m) m.drop ? surf.drop(...m.drop) : (surf.you = null);
   if (m.sea) surf.waves(makeSea(m.sea));
   if (m.beach) {
     bed = makeBeach(m.beach);

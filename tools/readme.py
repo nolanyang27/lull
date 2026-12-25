@@ -18,7 +18,7 @@ cBathy is better overall. Lull is closer in the shallowest water, though that co
 
 This was not a blind test. Early versions did badly at Duck, and comparing its video with the simulated ones showed why: our waves came from too few directions, our cameras were too clean, and a 17-minute recording is smoother than the 2 to 4 minute clips used in training. All three were changed. The network was never trained on Duck.
 
-The toolbox has a second recording, from 18 November. Lull does worse on it: {cm(d['two days later']['mae'])}, mostly by reading the deeper water as too shallow. The only survey to compare with was two days old by then, so some of that may be sand that moved."""
+The toolbox has a second recording, from 18 November. Lull does worse on it: {cm(d['two days later']['mae'])}, mostly by reading the deeper water as too shallow. That is worse than the {cm(d['two days later, no video']['mae'])} from a guess with no video. The only survey to compare with was two days old by then, so some of that may be sand that moved."""
 t = open("README.md").read()
 t = re.sub(r"## Results\n.*?\n## What it cannot do", lambda m: f"## Results\n\n{text}\n\n## What it cannot do", t, flags=re.S)
 open("README.md", "w").write(t)

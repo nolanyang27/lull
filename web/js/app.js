@@ -1,6 +1,6 @@
 // Ties it together: the worker's sea and readings, the stage, and the steps beside it.
 import { World } from "./world.js";
-import { N, M, WIDTH, makeBeach, makeSea, clamp, smooth } from "./beach.js";
+import { N, M, DX, WIDTH, SHORE, makeBeach, makeSea, clamp, smooth } from "./beach.js";
 import { ROWS, COLS, SEG, textbookMap, textbook, blend, period } from "./read.js";
 import { Ink, scenes, chart, best, EDGE, SHOWN } from "./draw.js";
 import * as THREE from "../vendor/three.js";
@@ -21,7 +21,8 @@ let clock = 0,
   latest = null,
   read = null,
   waiting = true; // for the first reading, or one of new sand
-let speed = 1;
+let speed = 1,
+  ride = null; // the swim at the top of the page, while it lasts
 const setSpeed = (s) => {
   if (s !== speed) worker.postMessage({ speed: (speed = s) });
 };
@@ -73,13 +74,13 @@ function arrive(r) {
   waiting = false;
   $("#wait").hidden = true;
   stage.classList.remove("waiting");
-  setSpeed(1);
+  tempo();
   const mine = error(r.depth, read.real);
-  say(`Lull’s depth is off by ${cm(mine)} on average.`);
+  say("");
   $("#formula-error").textContent = cm(error(formula, read.real));
   $("#formula-again").textContent = $("#formula-error").textContent;
   $("#blend-again").textContent = $("#blend-error").textContent = cm(error(blended, read.real));
-  $("#net-error").textContent = cm(mine);
+  $("#net-error").textContent = $("[data-mine]").textContent = cm(mine);
   $("#ms").textContent = Math.round(r.ms);
   compare();
   setTimeout(() => scenes.network.prepare(read), 300);
@@ -109,42 +110,118 @@ const over = (e) => {
   compare();
 };
 $("#ink").addEventListener("pointermove", (e) => e.pointerType === "mouse" && over(e));
+$("#ink").addEventListener("pointerdown", (e) => e.pointerType !== "touch" && over(e));
 $("#ink").addEventListener("click", over);
 
-$("#gap").onchange = (e) => {
+// ---- moving the gap: the sand follows the slider, and the water is asked to catch up on release ----
+let moving = 0;
+$("#gap").oninput = (e) => {
   beach.channels[0].y = +e.target.value;
-  bed = makeBeach(beach);
-  world.setBed(bed);
-  world.setGuess(null);
-  waiting = true;
-  read = null;
-  chart($("#m-true"), coarse(bed).subarray(EDGE * COLS), null, SHOWN, COLS);
-  for (const q of ["#net-error", "#formula-error", "#formula-again", "#blend-error", "#blend-again"]) $(q).textContent = "–";
+  moving ||= requestAnimationFrame(() => {
+    moving = 0;
+    bed = makeBeach(beach);
+    world.setBed(bed);
+    chart($("#m-true"), coarse(bed).subarray(EDGE * COLS), null, SHOWN, COLS);
+    if (!read) return;
+    read = null;
+    world.setGuess(null);
+    out();
+    waiting = true;
+    stage.classList.add("waiting");
+    for (const q of ["#net-error", "#formula-error", "#formula-again", "#blend-error", "#blend-again", "[data-mine]"]) $(q).textContent = "–";
+  });
+};
+$("#gap").onchange = (e) => {
+  e.target.oninput(e);
   $("#wait").hidden = false;
-  stage.classList.add("waiting");
   say("The sand has moved. Letting the waves settle, sped up.");
   worker.postMessage({ beach });
   setSpeed(10);
 };
 
+// ---- the swim ----
+const tell = (text) => ($("#say").textContent = text);
+let swims = 0;
+/** Puts you in the water straight away; the simulation hears about it afterwards. */
+function drop(x, y, high = 0) {
+  ride = { id: ++swims, from: SHORE - x, out: SHORE - x };
+  world.drop({ x, y, high });
+  worker.postMessage({ drop: [x, y, ride.id] });
+  tell("You’re floating. Don’t swim, just watch.");
+  tempo();
+}
+function out() {
+  ride = null;
+  world.drop(null);
+  worker.postMessage({ drop: null });
+}
+function drift({ x, y, t }) {
+  world.float({ x, y });
+  const now = SHORE - x,
+    moved = now - ride.from,
+    m = Math.max(0, Math.round(now));
+  if (m !== ride.out) tell(`You’re floating, ${(ride.out = m)} m from the beach.`);
+  if (moved < 60 && t < 100 && now > 8) return;
+  const trip = `You started ${Math.round(ride.from)} m out. ${Math.round(t)} seconds later you’re ${m} m out`;
+  tell(
+    moved > 25
+      ? `${trip}, and you didn’t swim a stroke.`
+      : moved < -8
+        ? `${trip}. The breaking waves pushed you in. Now try the calm strip.`
+        : `${trip}. Not much happened here. Try the calm strip.`,
+  );
+  if (moved > 25) {
+    $("#next").textContent = "See what’s under you";
+    $("#next").className = "go";
+    for (const b of document.querySelectorAll("#spots .go")) b.classList.add("plain");
+  }
+  ride = null;
+  tempo();
+}
+function tap(e) {
+  if (step !== "swim") return;
+  const b = $("#sea").getBoundingClientRect(),
+    p = world.pick(((e.clientX - b.left) / b.width) * 2 - 1, 1 - ((e.clientY - b.top) / b.height) * 2);
+  if (!p) return;
+  const from = SHORE - p.x;
+  if (bed[clamp(Math.round(p.x / DX), 0, N - 1) * M + ((Math.round(p.y / DX) % M) + M) % M] < 0.2) tell("That’s the beach. Tap the water.");
+  else if (from > 330) tell("The simulated sea ends out there. Tap closer in.");
+  else drop(p.x, p.y, p.high);
+}
+// a mouse acts as it goes down; a finger may be starting to scroll, so that waits for the tap
+let finger = null;
+$("#sea").addEventListener("pointerdown", (e) => {
+  if (e.pointerType === "touch") finger = e;
+  else if (e.button === 0) tap(e);
+});
+$("#sea").addEventListener("pointerup", (e) => {
+  if (finger && Math.hypot(e.clientX - finger.clientX, e.clientY - finger.clientY) < 12) tap(e);
+  finger = null;
+});
+$("#calm").onclick = () => drop(SHORE - 52, beach.channels[0].y - 13);
+$("#white").onclick = () => drop(SHORE - 75, (beach.channels[0].y + WIDTH - 85) % WIDTH);
+
 // ---- which step is being read ----
 const steps = [...document.querySelectorAll("[data-step]")];
-let step = "top",
+let step = "swim",
   seen = true;
 function where() {
   const tall = innerWidth > 900,
     mid = tall ? innerHeight * 0.55 : innerHeight * 0.72;
-  let now = "top";
+  let now = "swim";
   for (const e of steps) if (e.getBoundingClientRect().top < mid) now = e.dataset.step;
   seen = $("#walk").getBoundingClientRect().bottom > (tall ? 0 : stage.clientHeight * 0.5);
-  if (seen && !waiting) setSpeed(document.hidden ? 0 : 1);
-  if (!seen && !waiting) setSpeed(0);
-  if (now === step) return;
+  if (now === step) return tempo();
   step = now;
   stage.dataset.step = step;
   stage.classList.toggle("flat", step in scenes);
   for (const a of document.querySelectorAll("#rail a"))
     a.toggleAttribute("aria-current", a.hash.replace("-step", "") === `#${step}`);
+  tempo();
+}
+/** How fast the simulation runs: quicker while someone waits for it, and not at all when nobody can see it. */
+function tempo() {
+  setSpeed(waiting && read === null && count ? 10 : !seen || document.hidden ? 0 : ride && step === "swim" ? 8 : 1);
 }
 addEventListener("scroll", where, { passive: true });
 document.addEventListener("visibilitychange", where);
@@ -153,7 +230,7 @@ document.addEventListener("visibilitychange", where);
 const V = (...a) => new THREE.Vector3(...a);
 const GLASS = [V(-222, 262, 236), V(-6, -78, -112), 1],
   SHORE_VIEW = [V(8, 62, 92), V(4, 0, -52), 0],
-  shots = { top: GLASS, answer: GLASS, sea: SHORE_VIEW };
+  shots = { swim: SHORE_VIEW, lull: GLASS, answer: GLASS, sea: SHORE_VIEW };
 const eye = V(),
   look = V();
 let glass = 0,
@@ -205,6 +282,7 @@ function play(dt) {
   while (queue.length && (!world.times || world.times[1] < clock)) {
     const f = queue.shift();
     world.push(f.eta, f.foam, f.time);
+    if (ride && f.you?.id === ride.id) drift(f.you);
   }
 }
 const small = $("#m-film").getContext("2d");
@@ -229,12 +307,13 @@ function frame(now) {
     settled = 0;
     world.resize(W, H, ratio);
   }
-  if (read && f !== shown && step !== "sea") {
+  const open = step === "lull" || step === "answer";
+  if (read && f !== shown && open) {
     ink.film.show(read.video, (shown = f));
     small.drawImage(ink.film.el, 0, 0);
   }
   aim(dt, now / 1000);
-  world.showGuess(step !== "sea");
+  world.showGuess(open);
   if (world.times) world.draw(clock, dt);
 }
 requestAnimationFrame(frame);

@@ -149,6 +149,10 @@ row($("#scores"), [
     `in water between half a meter and 2 m deep. The standard method gets ${cm(C["mae 0.5-2 m"])} there.`,
   ],
   [
+    cm(d.score["two days later"].mae),
+    `on a second recording, made two days after the survey. That’s worse than guessing with no video, which gets ${cm(d.score["two days later, no video"].mae)}. The sand may have moved in between, but we can’t show that.`,
+  ],
+  [
     "0",
     "real beaches in its training. This isn’t a blind test, though: we saw early scores here and used them to make the pretend cameras and waves more realistic.",
   ],
@@ -170,7 +174,7 @@ row($("#simscores"), [
 $("#flowerr").textContent = Math.round(s.current_rmse * 100);
 $("#flowtyp").textContent = Math.round(s.current_spread * 100);
 $("#small").textContent =
-  `The scores use ${d.score.points.toLocaleString("en-US")} grid points, and only ${low.points} of them are in that shallow band. Counting just the ${low.sure} of those that the standard method is sure about, it’s ${cm(low.lull)} against ${cm(low.cbathy)}. On a second recording, made two days after the survey, Lull was off by ${cm(d.score["two days later"].mae)}.`;
+  `The scores use ${d.score.points.toLocaleString("en-US")} grid points, and only ${low.points} of them are in that shallow band. Counting just the ${low.sure} of those that the standard method is sure about, it’s ${cm(low.lull)} against ${cm(low.cbathy)}. `;
 for (const e of document.querySelectorAll("[data-n]"))
   e.textContent = e.dataset.n
     .split(".")
@@ -197,3 +201,5 @@ g.error.forEach((e, k) => {
 });
 $("#twelve").textContent = cm(g.error.reduce((a, b) => a + b, 0) / g.error.length);
 $("#allerr").textContent = cm(s.mae);
+$("#realerr").textContent = cm(L.mae);
+$("#stderr").textContent = cm(C.mae);

@@ -60,7 +60,7 @@ const VIEWS = {
 };
 // which picture each part of the video uses, and which step's title and code go beside it
 const PARTS = {
-  top: { view: "glass", title: "#top h1", maps: true, surface: 3.6 },
+  top: { view: "glass", title: "#lull h2", maps: true, surface: 3.6 },
   sea: { view: "shore", from: "#sea-step" },
   film: { flat: "film", from: "#film" },
   waves: { flat: "waves", from: "#waves" },
