@@ -9,7 +9,7 @@ const $ = (q) => document.querySelector(q),
   still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const world = new World(canvas, makeSea()),
   worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
-const HOME = { y: 235, wide: 32, deep: 1.15, skew: 0.12 };
+const HOME = { y: 235, wide: 32, deep: 1.6, skew: 0.12 };
 const beach = { channels: [{ ...HOME }] };
 let bed = makeBeach(beach);
 world.setBed(bed);
@@ -79,7 +79,7 @@ function chosen(x, y) {
   $("#say").textContent = "You’re floating. Don’t swim, just watch.";
   $("#big").classList.add("live");
   $("#acts").hidden = true;
-  setSpeed(4);
+  setSpeed(6);
 }
 function judge(p) {
   const out = SHORE - p.x,
@@ -89,11 +89,11 @@ function judge(p) {
   const near = Math.abs(((p.y0 - gap + WIDTH * 1.5) % WIDTH) - WIDTH / 2) < 45;
   const trip = `You started ${metres(start)} m out. In ${clockText(p.t)}, the water took you to ${metres(out)} m`;
   let text = "";
-  if (moved > 45)
+  if (moved > 95 || (moved > 45 && p.t > 110))
     text = near
       ? `${trip}. You didn’t swim a stroke. You were in the calm strip.`
       : `${trip}, along the beach and out through the calm strip.`;
-  else if (p.t > 100)
+  else if (p.t > 110)
     text =
       moved < -8
         ? `${trip}. The waves were pushing you in. White water can knock you over, but it was heading for the beach.`
@@ -188,8 +188,8 @@ function nextBeach() {
   let y = old;
   while (Math.abs(y - old) < reach * 0.56) y = 200 + (Math.random() * 2 - 1) * reach;
   sail(
-    { y, wide: 26 + Math.random() * 9, deep: 1.1, skew: Math.random() * 0.3 - 0.15 },
-    1 + Math.random() * 0.2,
+    { y, wide: 26 + Math.random() * 9, deep: 1.6, skew: Math.random() * 0.3 - 0.15 },
+    0.95 + Math.random() * 0.15,
   );
   game.state = "settling";
   game.since = latest ? latest.time : 0;
@@ -220,7 +220,7 @@ function answer(p) {
     for (let j = -10; j <= 10; j++)
       here = Math.min(here, latest.um[i * M + ((((Math.round(p.y / DX) + j) % M) + M) % M)]);
   drop([{ x: p.x, y: p.y, plan: "drift", kind: "you", name: "Your pick" }], "spot");
-  const close = Math.abs(off) < 50,
+  const close = Math.abs(off) < 36,
     right = close ? here < 0.6 * peak : here < 0.8 * peak;
   game.found += right;
   $("#spotsay").textContent =
@@ -309,7 +309,8 @@ function drawRead(r) {
   let e = 0,
     n = 0,
     best = [0, 0],
-    real = [0, 0];
+    real = 0;
+  const cols = new Float32Array(COLS); // the fastest outward current in each column
   for (let i = 16; i < ROWS; i++)
     for (let j = 0; j < COLS; j++) {
       const d = bed[i * 2 * M + j * 4];
@@ -318,13 +319,18 @@ function drawRead(r) {
       n++;
       if (r.um[i * COLS + j] < best[0]) best = [r.um[i * COLS + j], j * 10];
       const u = latest.um[i * 2 * M + j * 4];
-      if (u < real[0]) real = [u, j * 10];
+      cols[j] = Math.min(cols[j], u);
+      real = Math.min(real, u);
     }
-  const off = Math.abs(((best[1] - real[1] + WIDTH * 1.5) % WIDTH) - WIDTH / 2);
+  // two rips can be about as strong as each other, so either will do
+  let off = Infinity;
+  cols.forEach((u, j) => {
+    if (u < 0.8 * real) off = Math.min(off, Math.abs(((best[1] - j * 10 + WIDTH * 1.5) % WIDTH) - WIDTH / 2));
+  });
   $("#reading").textContent =
     `After ${r.seconds} seconds of waves, the seabed is off by ${Math.round((e / n) * 100)} cm on average` +
     (best[0] < -0.12
-      ? `, and the strongest rip it sees is ${off <= 10 ? "within 10 m of the real one, along the beach" : `${off} m from the real one`}.`
+      ? `, and the strongest rip it sees is ${off <= 10 ? "within 10 m of a real one, along the beach" : `${off} m from a real one`}.`
       : ". It doesn’t see a rip.");
 }
 const change = () => {

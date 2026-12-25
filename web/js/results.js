@@ -163,7 +163,7 @@ row($("#simscores"), [
   ],
   [
     `${Math.round(s.median_miss)} m`,
-    "between the rip’s strongest point and where Lull put it, in the middle case.",
+    `between the rip’s strongest point and where Lull put it, in the middle case. ${pc(s.within30)} were within 30 m.`,
   ],
 ]);
 $("#small").textContent =

@@ -62,7 +62,7 @@ test("a rip forms in the gap, and not when the bar has no gap", async () => {
       for (let y = 205; y <= 265; y += 5) out = Math.min(out, s.at("meanu", SHORE - 74, y));
       return -out;
     };
-  const cut = await peak([{ y: 235, wide: 32, deep: 1.15, skew: 0.12 }]),
+  const cut = await peak([{ y: 235, wide: 32, deep: 1.6, skew: 0.12 }]),
     whole = await peak([]);
   // 0.3 m/s is what results.py counts as a rip
   assert.ok(cut > 0.3 && cut > 2 * whole, `gap ${cut.toFixed(2)} m/s, no gap ${whole.toFixed(2)} m/s`);

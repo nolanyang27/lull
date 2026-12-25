@@ -332,6 +332,7 @@ const scenes = {
       const s = json.duck.score, e = fade(t, 16, 27.5);
       type(`${Math.round(s.lull.mae * 100)} cm`, 1340, 700, 130, { a: e, color: YELLOW });
       type("average error", 1346, 750, 36, { a: e, weight: 500 });
+      type("Not a blind test: early scores here helped us fix the simulator.", 1346, 914, 20, { a: fade(t, 18, 27.5), weight: 400, color: SOFT });
       type(`The standard method: ${Math.round(s.cbathy.mae * 100)} cm`, 1346, 830, 28, { a: fade(t, 18, 27.5), weight: 400, color: SOFT });
       type(`Guessing without the video: ${Math.round(s["no video"].mae * 100)} cm`, 1346, 872, 28, { a: fade(t, 18, 27.5), weight: 400, color: SOFT });
     },

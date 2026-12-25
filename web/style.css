@@ -74,12 +74,7 @@ h2 {
   inset: 0;
   pointer-events: none;
   background:
-    linear-gradient(
-      0deg,
-      rgb(4 8 10 / 0.78),
-      rgb(4 8 10 / 0.3) 30%,
-      transparent 52%
-    ),
+    linear-gradient(0deg, rgb(4 8 10 / 0.78), rgb(4 8 10 / 0.3) 30%, transparent 52%),
     linear-gradient(180deg, rgb(4 8 10 / 0.42), transparent 16%);
 }
 #big.live {
@@ -90,12 +85,7 @@ h2 {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    90deg,
-    rgb(4 8 10 / 0.92),
-    rgb(4 8 10 / 0.72) 26%,
-    transparent 52%
-  );
+  background: linear-gradient(90deg, rgb(4 8 10 / 0.92), rgb(4 8 10 / 0.72) 26%, transparent 52%);
   opacity: var(--glass, 0);
 }
 header {
@@ -393,11 +383,7 @@ article {
     font-size: 36px;
   }
   .card {
-    background: linear-gradient(
-      0deg,
-      rgb(4 8 10 / 0.92) 70%,
-      rgb(4 8 10 / 0.5)
-    );
+    background: linear-gradient(0deg, rgb(4 8 10 / 0.92) 70%, rgb(4 8 10 / 0.5));
     margin: 0 calc(-1 * var(--pad));
     padding: 24px var(--pad);
     width: auto;
@@ -547,11 +533,7 @@ summary {
 
 @media (max-width: 760px) {
   header {
-    background: linear-gradient(
-      rgb(4 8 10 / 0.9),
-      rgb(4 8 10 / 0.55) 70%,
-      transparent
-    );
+    background: linear-gradient(rgb(4 8 10 / 0.9), rgb(4 8 10 / 0.55) 70%, transparent);
   }
 }
 
@@ -600,5 +582,18 @@ header {
   }
   #read .lead {
     font-size: 16.5px;
+  }
+}
+@media (min-width: 761px) {
+  #spot {
+    align-items: flex-end;
+  }
+  #spot .card {
+    gap: 10px;
+    padding: 24px 28px;
+    margin-left: -28px;
+    border-radius: 18px;
+    background: rgb(4 8 10 / 0.5);
+    backdrop-filter: blur(12px);
   }
 }

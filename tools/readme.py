@@ -4,9 +4,9 @@ import json, re
 r = json.load(open("web/data/results.json"))
 s, d = r["sim"], r["duck"]["score"]
 cm = lambda v: f"{v * 100:.0f} cm"
-text = f"""**On {s['beaches']} simulated beaches kept out of training** ({s['clips']} clips), the average depth error is {cm(s['mae'])}. Guessing from the distance to the waterline, with no video, gives {cm(s['no video'])}. Of the {s['rips']} clips with a rip (0.3 m/s or more over 25 by 30 m), {s['found']:.0%} were flagged, and so were {s['false']:.0%} of the {s['calms']} clips with almost no outward current. {s['clips'] - s['rips'] - s['calms']} clips fell in between and are left out of those two numbers. Half of the rips were placed within {s['median_miss']:.0f} m of the strongest outflow.
+text = f"""**On {s['beaches']} simulated beaches kept out of training** ({s['clips']} clips), the average depth error is {cm(s['mae'])}. Guessing from the distance to the waterline, with no video, gives {cm(s['no video'])}. Of the {s['rips']} clips with a rip (0.3 m/s or more over 25 by 30 m), {s['found']:.0%} were flagged, and so were {s['false']:.0%} of the {s['calms']} clips with almost no outward current. {s['clips'] - s['rips'] - s['calms']} clips fell in between and are left out of those two numbers. Half of the rips were placed within {s['median_miss']:.0f} m of the strongest outflow, and {s['within30']:.0%} within 30 m.
 
-**On the real beach at Duck, 16 November 2015** ({d['points']:,} grid points, compared with a survey from the same day):
+**On the real beach at Duck, 16 November 2015** ({d['points']:,} grid points, compared with a survey from the same day; Lull reads the video in clips of about four minutes, each one straight and mirrored, and averages them):
 
 | Average error | All depths | 0.5 to 2 m | 2 to 4 m | 4 to 7 m |
 |---|---|---|---|---|

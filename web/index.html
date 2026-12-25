@@ -35,8 +35,8 @@
   <section class="scene" id="under" data-scene="under">
     <div class="card">
       <h2>The calm strip is the current.</h2>
-      <p class="lead">Waves break on the <b class="sand">sandbar</b> and push water toward the beach. It has to get back out, so it drains through the <b class="red">gap</b>. The gap is deep, so waves don’t break there. From the sand, it looks like the safest place to swim.</p>
-      <p class="fine">This is a rip current. Nobody drew it: it forms here because the simulation solves the motion of the water. It is running now at <b id="ripspeed">–</b>. Depths are stretched six times. The foam is drawn on, thickest where waves keep breaking. Real rips don’t always look calm: some carry foam or murky water out to sea.</p>
+      <p class="lead">Waves break on the <b class="sand">sandbar</b> and push water toward the beach. It has to get back out, so it drains through the <b class="red">gap</b>. The gap is deep, so fewer waves break there. From the sand, it looks like the safest place to swim.</p>
+      <p class="fine">This is a rip current. Nobody drew it: it forms here because the simulation solves the motion of the water. It is running now at <b id="ripspeed">–</b>. Depths are stretched six times. The foam is drawn on: thick where waves keep breaking, faint where they seldom do. Real rips don’t always look calm: some carry foam or murky water out to sea.</p>
     </div>
   </section>
 
@@ -57,7 +57,7 @@
   <section class="scene" id="spot" data-scene="spot">
     <div class="card">
       <h2>Now you try.</h2>
-      <p class="lead">Three new beaches, each with one rip. Look for the gap in the white water.</p>
+      <p class="lead">Three new beaches. Find the main rip on each: look for the gap in the white water.</p>
       <p id="spotsay" role="status"></p>
       <div class="row"><button class="main" id="next" hidden>Next beach</button></div>
     </div>
@@ -75,7 +75,7 @@
       </div>
       <div class="dials">
         <label>Move the gap <input id="gap" type="range" min="70" max="330" value="235"></label>
-        <label>Wave height <input id="hs" type="range" min="0.6" max="1.8" step="0.05" value="1.1"></label>
+        <label>Wave height <input id="hs" type="range" min="0.6" max="1.8" step="0.05" value="1.05"></label>
       </div>
     </div>
   </section>
@@ -101,7 +101,7 @@
     <h2>It learned from beaches that don’t exist.</h2>
     <p class="intro">To learn what a seabed does to the waves above it, you need a great many beaches where both are known. Almost none have been measured. So Lull makes them up.</p>
     <ol class="steps">
-      <li><h3>Simulate</h3><p>We wrote a wave model that solves the Boussinesq equations: waves bend, steepen and break, and rips form by themselves. It ran on <b data-n="sim.trainbeaches"></b> random beaches. The same code, compiled for the web, is the sea on this page.</p></li>
+      <li><h3>Simulate</h3><p>Lull has its own wave model, which solves the Boussinesq equations. Waves bend, steepen and break, and rips form by themselves. It ran on <b data-n="sim.trainbeaches"></b> random beaches. The same code, compiled for the web, is the sea on this page.</p></li>
       <li><h3>Film</h3><p>Each beach is filmed by a pretend camera with random position, light, contrast and noise. Lull never sees the water’s true height, only pixels getting lighter and darker.</p></li>
       <li><h3>Read</h3><p>Waves slow down in shallow water. For ten bands of wave period, from long swell to short chop, Lull measures how each ripple passes from one pixel to the next. A network with <b>659,372</b> weights turns that into depth, current and its own uncertainty.</p></li>
     </ol>

@@ -13,7 +13,8 @@ let surf,
   owed = 0,
   lastRead = 0,
   id = 0,
-  restart = Infinity;
+  restart = Infinity,
+  fresh = -Infinity; // when the average current was last started again
 const cam = new Camera(),
   P = N * M;
 
@@ -22,6 +23,8 @@ function frame() {
     foam = surf.froth.slice();
   const um = surf.read("meanu", new Float32Array(P)),
     vm = surf.read("meanv", new Float32Array(P));
+  const sure = Math.min(1, (surf.time - fresh) / 30) ** 2; // a short average is mostly waves
+  if (sure < 1) for (const a of [um, vm]) a.forEach((v, n) => (a[n] = v * sure));
   const people = surf.swimmers.map(({ x, y, x0, y0, t, far, done, plan }) => ({
     x,
     y,
@@ -66,6 +69,7 @@ function tick() {
     if (surf.time > restart) {
       surf.x.average(); // forget the current of the beach before
       restart = Infinity;
+      fresh = surf.time;
       cam.clear();
       lastRead = 0;
     }

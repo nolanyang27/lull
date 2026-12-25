@@ -73,7 +73,7 @@ export class Surf {
       often = this.read("breaking", this.often),
       s = this.froth;
     for (let n = 0; n < s.length; n++) {
-      const g = smooth(0.13, 0.36, often[n]);
+      const g = smooth(0.1, 0.3, often[n]);
       s[n] = Math.max(f[n] * (0.12 + 0.88 * g), s[n] * keep, 0.7 * g);
     }
     return s;

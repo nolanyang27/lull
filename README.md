@@ -12,14 +12,14 @@ Everything runs in the browser. There is no server and no build step.
 
 ```
 npm start          # serves web/ on http://localhost:8000
-npm test           # wave physics, and the page's network against PyTorch
+npm test           # wave physics, and the page's network against PyTorch (about two minutes)
 ```
 
 `npm start` uses Python's built-in file server. Any static server works.
 
 ## How it works
 
-**The sea** (`sim/surf.c`). An extended Boussinesq model based on Madsen and Sørensen (1992) on a 2.5 m grid: WENO reconstruction, an HLL Riemann solver, third-order Runge-Kutta steps, wetting and drying after Audusse et al. (2004), and an eddy viscosity for breaking waves in the spirit of Kennedy et al. (2000). Nothing in the solver mentions a rip. Currents form wherever the bar is lower than its surroundings, and a test checks that filling the gap in weakens the one that was there. Foam on the page is a drawing aid: it is thickest where waves have kept breaking over the last few minutes, and fades over 15 seconds (`linger` in `web/js/model.js`). The same file is compiled to WebAssembly for the page and to a shared library for making training data.
+**The sea** (`sim/surf.c`). An extended Boussinesq model based on Madsen and Sørensen (1992) on a 2.5 m grid: WENO reconstruction, an HLL Riemann solver, third-order Runge-Kutta steps, wetting and drying after Audusse et al. (2004), and an eddy viscosity for breaking waves in the spirit of Kennedy et al. (2000). Nothing in the solver mentions a rip. Currents form wherever the bar is lower than its surroundings, and a test checks that filling the gap in weakens the one that was there. Foam on the page is a drawing aid: it is thick where waves have kept breaking over the last few minutes, faint where they seldom do, and fades over 15 seconds (`linger` in `web/js/model.js`). The same file is compiled to WebAssembly for the page and to a shared library for making training data.
 
 **The camera** (`sim/beach.py`, `web/js/read.js`). A pretend camera turns the slope and foam of the water into brightness, with random position, light, contrast and noise. The network never sees the height of the water.
 
@@ -29,9 +29,9 @@ npm test           # wave physics, and the page's network against PyTorch
 
 ## Results
 
-**On 260 simulated beaches kept out of training** (780 clips), the average depth error is 17 cm. Guessing from the distance to the waterline, with no video, gives 74 cm. Of the 330 clips with a rip (0.3 m/s or more over 25 by 30 m), 98% were flagged, and so were 5% of the 237 clips with almost no outward current. 213 clips fell in between and are left out of those two numbers. Half of the rips were placed within 14 m of the strongest outflow.
+**On 260 simulated beaches kept out of training** (780 clips), the average depth error is 17 cm. Guessing from the distance to the waterline, with no video, gives 74 cm. Of the 330 clips with a rip (0.3 m/s or more over 25 by 30 m), 98% were flagged, and so were 5% of the 237 clips with almost no outward current. 213 clips fell in between and are left out of those two numbers. Half of the rips were placed within 14 m of the strongest outflow, and 62% within 30 m.
 
-**On the real beach at Duck, 16 November 2015** (1,416 grid points, compared with a survey from the same day):
+**On the real beach at Duck, 16 November 2015** (1,416 grid points, compared with a survey from the same day; Lull reads the video in clips of about four minutes, each one straight and mirrored, and averages them):
 
 | Average error | All depths | 0.5 to 2 m | 2 to 4 m | 4 to 7 m |
 |---|---|---|---|---|
