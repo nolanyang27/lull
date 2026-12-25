@@ -186,7 +186,8 @@ header {
 }
 #rail a {
   text-decoration: none;
-  opacity: 0.66;
+  opacity: 0.88;
+  text-shadow: 0 1px 6px rgb(4 8 10 / 0.8);
   padding: 2px 0 4px;
 }
 #rail a:hover {
@@ -520,6 +521,26 @@ article ul {
   font-size: clamp(19px, 1.6vw, 23px);
   line-height: 1.35;
   min-height: 5.4em;
+}
+#scores + p {
+  margin-top: 30px;
+}
+.days {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 26px;
+  margin: 26px 0;
+}
+.days img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.days img + img {
+  margin-top: 6px;
+}
+.days figcaption {
+  margin-top: 10px;
 }
 .caveat {
   border-left: 4px solid var(--yellow);
@@ -1005,6 +1026,7 @@ body:not(.real) .theirs {
   }
   .two,
   .duck,
+  .days,
   .bench,
   .reading,
   #replay,

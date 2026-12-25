@@ -120,7 +120,7 @@ function plan() {
     seen = rip.v >= 0.15;
   world.plant(seen ? [rip.j * 10 - 16, rip.j * 10 + 16] : null);
   ripAt = seen ? new THREE.Vector3(side, 2, rip.i * 5 - SHORE) : null;
-  $("#tag-rip").textContent = `Rip, ${rip.v.toFixed(1)} m a second`;
+  $("#tag-rip").textContent = "Rip";
   $("#guard-now").innerHTML = seen
     ? `In this two-minute film the strongest is ${Math.abs(side) < 15 ? "straight ahead" : `${Math.round(Math.abs(side) / 10) * 10} m to the ${side < 0 ? "left" : "right"}`}, and Lull reads it at <b>${rip.v.toFixed(1)} m a second</b>. In the simulation itself, the strongest outflow is ${there.v.toFixed(1)}.`
     : `In this two-minute film Lull reads no rip. In the simulation itself, the strongest outflow is ${there.v.toFixed(1)} m a second.`;
@@ -231,7 +231,7 @@ function compare() {
 }
 const over = (e) => {
   const b = stage.getBoundingClientRect(),
-    p = scenes[step]?.pixels && ink.pixel(e.clientX - b.left, e.clientY - b.top);
+    p = (scenes[step]?.pixels || scenes[step]?.column) && ink.pixel(e.clientX - b.left, e.clientY - b.top);
   $("#ink").style.cursor = p ? "crosshair" : "";
   if (!p) return;
   [pi, pj] = p;
@@ -296,7 +296,7 @@ function drift({ x, y, t }) {
     moved > 25
       ? `${trip}, and you didn’t swim a stroke.`
       : moved < -8
-        ? `${trip}. The breaking waves pushed you in. Now try ${other()}.`
+        ? `${trip}. The breaking waves pushed you in, though surf that rough isn’t safe either. Now try ${other()}.`
         : `${trip}. Not much happened here. Try ${other()}.`,
   );
   if (moved > 25) {
@@ -501,11 +501,11 @@ const AS = {
   pc: (v) => `${Math.round(v * 100)}%`,
   m: (v) => `${Math.round(v)} m`,
   cms: (v) => Math.round(v * 100),
+  one: (v) => v.toFixed(1),
   plain: (v) => v.toLocaleString("en-US"),
 };
 for (const e of document.querySelectorAll("[data-n]"))
   e.textContent = AS[e.dataset.as || "plain"](e.dataset.n.split(".").reduce((o, k) => o[k], numbers));
 $("#between").textContent = numbers.sim.clips - numbers.sim.rips - numbers.sim.calms;
-$("#gapcm").textContent = cm(numbers.duck.lull.mae - numbers.duck.cbathy.mae);
 for (const [id, file] of [["learn", "learn"], ["real", "wall"], ["moves", "years"], ["proof", "results"], ["yours", "yours"]])
   new IntersectionObserver(([e], o) => e.isIntersecting && (o.disconnect(), import(`./${file}.js`)), { rootMargin: "1200px" }).observe($(`#${id}`));

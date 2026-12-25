@@ -17,7 +17,7 @@ The page opens with one question, where would you swim? Click the water and the 
 
 A last view paints the reading on the water as a lifeguard might see it. That one is a mock-up.
 
-This matters because a gap in a sandbar can feed a rip current, and most people on the beach can't recognise one. The network was trained only on simulated beaches. We then tried it on 294 pieces of real, surveyed seabed with simulated waves over them, and on tower video of a real beach that had been surveyed on the same day. The page reads that video too, live, and it will try a clip of your own: mark a rectangle of sea on it, say how big it is, and the depths are painted back on the picture. The rest shows the network learning, all 294 maps, and four years of real sand moving in 3D.
+This matters because a gap in a sandbar is one common way to get a rip current, and most people on the beach can't recognise one. The network was trained only on simulated beaches. We then tried it on 294 pieces of real, surveyed seabed with simulated waves over them, and on tower video of a real beach that had been surveyed on the same day. The page reads that video too, live, and it will try a clip of your own: mark a rectangle of sea on it, say how big it is, and the depths are painted back on the picture. The rest shows the network learning, all 294 maps, and four years of real sand moving in 3D.
 
 Everything runs in the browser. There is no server and no build step.
 
@@ -62,19 +62,21 @@ npm test           # wave physics, and the page's network against PyTorch (about
 
 The page reads the same video live, the same way. After the first four minutes it is off by 32 cm, and after all of them by 30 cm. A test checks that the browser's code gets PyTorch's score. With only two minutes, read once, the error is 26 to 41 cm depending on which two.
 
-cBathy is better overall. Lull is closer in the shallowest water, though that column is only 144 points. Restricted to the 128 where cBathy trusts itself (its error estimate is under 0.5 m), the shallow errors are 23 cm and 50 cm.
+cBathy is better overall, and this is its answer from one recording, without the averaging over days it is designed for. Lull is closer in the shallowest water, though that column is only 144 points. Restricted to the 128 where cBathy trusts itself (its error estimate is under 0.5 m), the shallow errors are 23 cm and 50 cm.
 
 This was not a blind test. Early versions did badly at Duck, and comparing its video with the simulated ones showed why: our waves came from too few directions, our cameras were too clean, and a 17-minute recording is smoother than the 2 to 4 minute clips used in training. All three were changed. The network was never trained on Duck.
 
 The toolbox has a second recording, from 18 November. Lull does worse on it: 63 cm, mostly by reading the deeper water as too shallow. That is worse than the 57 cm from a guess with no video. The only survey to compare with was two days old by then, so some of that may be sand that moved.
+
+Lull also reads currents from both recordings (`sim/duck_flow.py`), over the kilometre shown on the page and in stretches of two minutes. Over the calm sea of the 16th the fastest outflow was 0.06 to 0.14 m/s, and none of the eight stretches reached the 0.15 m/s that counts as a flag. In the rough surf of the 18th it was 0.40 to 0.59 m/s, and all eight did. Nobody measured the currents, so this says it stays quiet over a quiet sea, and not that the rips it reads are where it says.
 
 For scale: Duck was surveyed 39 times from May 2015 to April 2019. On the ground used in the video test, two surveys made 60 to 100 days apart differ by 36 cm on average (43 pairs), and 80% of the surf zone stood more than two metres higher in one survey than in another over the four years (`sim/years.py`).
 
 ## What it cannot do
 
 - It cannot tell you that a beach is safe. It is a teaching tool and an experiment.
-- The real test is one beach on one calm day with no visible rip. It checks the seabed. The current estimate has only been checked against simulations.
-- Reading your own clip is an experiment. The only real camera it has been checked on is Duck's, redrawn as a single slanted view. On that rectangle, eight stretches of two minutes gave errors from 21 to 53 cm, 29 on average. It needs a still camera and a rectangle of known size: get the size out to sea 10% wrong and the depths come out nearly 20% wrong. When it can't find waves coming in, it gives no answer.
+- The depth score that counts is one beach on one calm day. The current estimate has only been scored against simulations, because nobody measured the currents at Duck.
+- Reading your own clip is an experiment. The only real camera it has been checked on is Duck's. Two minutes of it, redrawn as a single slanted view, came through the whole tool 27 cm off. Read straight from above, eight stretches of the same rectangle gave 21 to 53 cm, 29 on average. It needs a still camera and a rectangle of known size: get the size out to sea 10% wrong and the depths come out nearly 20% wrong. When it can't find waves coming in, it gives no answer.
 - The Sand Motor surveys come on a 50 m grid, so small bars and gaps there are smoothed away.
 - The wave model ignores wind, tides that change during a run, and sand that moves.
 
@@ -98,6 +100,7 @@ python3 atlas.py SIMS real_each.npz                     # the walls of small map
 python3 years.py SURVEYS                                # how the sand moved between surveys
 python3 places.py SURVEYS                               # the three beaches you can visit
 CBATHY=SURVEYS/cbathy python3 duck_live.py ../net.pt    # the Duck video, packed for the browser
+CBATHY=SURVEYS/cbathy python3 duck_flow.py ../net.pt    # the currents it reads there, on both days
 CBATHY=SURVEYS/cbathy python3 duck_drone.py ../web/data/sample ../net.pt  # the sample clip for the page's own-video tool
 python3 learning.py SIMS learn.npz real.npz 58 216 293  # the replay of the network learning
 ```

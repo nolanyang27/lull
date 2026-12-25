@@ -50,6 +50,11 @@ const sound = (q) => {
   });
   return turn.every((t) => t > 1e-4);
 };
+/** Things look smaller farther away, so the far edge can't be the longer one. */
+const skewed = () => {
+  const long = (a, b) => Math.hypot((a[0] - b[0]) * view.width, (a[1] - b[1]) * view.height);
+  return long(corners[0], corners[1]) > 1.15 * long(corners[2], corners[3]);
+};
 const size = () => {
   const tall = 4 * Math.round(clamp(+$("#out").value || 220, 160, 480) / 20),
     wide = 4 * Math.round(clamp(+$("#along-it").value || 400, 160, 800) / 40);
@@ -114,6 +119,7 @@ async function own(file) {
 // ---- laying it flat and reading it ----
 async function read() {
   if (busy) return;
+  if (skewed()) return say("That rectangle can’t lie flat on the sea. Its far edge has to look shorter than the near one, or about the same.");
   if (!sound(corners)) return say("Those corners cross over. Put the top two out at sea and the bottom two at the waterline.");
   busy = true;
   result = paint = pointed = null;
@@ -192,6 +198,7 @@ function report() {
     result.error = sum / count;
     return say(`<b>${Math.round(result.error * 100)} cm off</b> on average, against the survey made that day at ${count.toLocaleString("en-US")} points. Point at the water to compare.`);
   }
+  if (truth) return say("<b>Read.</b> You’ve moved the rectangle, so the survey no longer lines up with it. Press <b>Back to the sample</b> to put the corners back and compare.");
   let deep = 0;
   for (let j = 0; j < wide; j++) deep = Math.max(deep, depth[j]);
   say(`<b>Read.</b> The far edge goes down to about ${Math.max(0, deep).toFixed(1)} m. Point at the water for a depth. We haven’t checked Lull on a camera like yours, so don’t swim or sail by it.`);

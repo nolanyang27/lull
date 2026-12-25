@@ -291,7 +291,11 @@ export const scenes = {
         }
       };
       const sand = (n) => -d.sand[n * M + col],
-        sea = (n) => Math.max(sand(n), (live ? live(n, col) : 0) * 1.6);
+        sea = (n) => {
+          const up = live ? live(n, col) : 0,
+            deep = up - sand(n);
+          return deep < 0.03 ? sand(n) : up + 0.6 * up * clamp(deep); // drawn taller where there is water to draw
+        };
       c.save();
       c.beginPath();
       c.rect(t.x, t.y - 4, t.w, t.h + 4);

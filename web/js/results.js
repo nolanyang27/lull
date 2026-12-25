@@ -285,7 +285,7 @@ function slice() {
   x.fillStyle = "rgb(246 241 232 / .74)";
   for (const v of [0, 2, 4, 6]) x.fillText(v ? `${v} m` : "0", 4, Y(v) + 5);
   x.textAlign = "center";
-  for (const m of [100, 200, 300, 400]) x.fillText(`${m} m`, L + ((m - 80) / 420) * (w - L - 8), h - 8);
+  for (const m of [100, 200, 300]) x.fillText(`${m} m out`, L + ((m + 28) / 420) * (w - L - 8), h - 8); // the water starts about 28 m along
   x.textAlign = "left";
   let t = w < 420 ? 4 : L;
   for (const [n, q] of [

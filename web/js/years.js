@@ -218,7 +218,7 @@ const date = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", 
 function scroll() {
   const b = section.querySelector(".scrub").getBoundingClientRect(),
     room = b.height - innerHeight;
-  if (held !== null && Math.abs(scrollY - held) < 180) return;
+  if (held !== null && Math.abs(scrollY - held) < innerHeight) return;
   held = null;
   if (room > 0 && coast) want = clamp((-b.top - innerHeight * 0.05) / (room * 0.9)) * (coast.days.length - 1);
 }
