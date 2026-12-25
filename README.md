@@ -4,7 +4,7 @@ Lull reads the seabed from the waves. It takes two minutes of video of the sea a
 
 **Try it: [lull-rips.vercel.app](https://lull-rips.vercel.app)**
 
-![Four views from the page: Lull's reading drawn over the real seabed, the film it works from, two pixels being compared, and the maps inside the network](docs/lull.jpg)
+![Four views from the page: Lull's reading drawn over the true seabed, a column of film where the waves slow down, a calm and a rough day at Duck with outflow in red, and depths painted back onto a slanted view](docs/lull.jpg)
 
 The page opens with one question, where would you swim? Click the water and the simulated current carries you. Then it lifts the water off and goes through the algorithm in order, with live data and the code for each step:
 

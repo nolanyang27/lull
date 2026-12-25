@@ -12,96 +12,101 @@
  {
   "part": "top",
   "at": 11.4,
-  "text": "Under you is a gap in the sandbar that nobody on the beach can see. One estimate puts rip current deaths in the US at more than 100 a year."
+  "text": "That’s a rip current. One estimate puts them at more than 100 deaths a year in the US, and most people can’t spot one."
  },
  {
   "part": "places",
   "at": 0.4,
-  "text": "Lull finds the gap by watching the waves. The yellow net is its reading. The sand underneath is the truth."
+  "text": "It runs out through a gap in the sandbar. Lull finds it from the waves. Yellow is its reading, over the true sand."
  },
  {
   "part": "places",
   "at": 8.0,
-  "text": "It works over real seabeds too. This is Banzai Pipeline, from surveys, with simulated waves."
+  "text": "It works over real seabeds too. This is Pipeline, with simulated waves."
  },
  {
   "part": "places",
-  "at": 13.2,
+  "at": 12.6,
   "text": "Duck, in North Carolina."
  },
  {
   "part": "places",
-  "at": 17.6,
+  "at": 16.0,
   "text": "And the Sand Motor, in the Netherlands."
  },
  {
   "part": "film",
   "at": 0.4,
-  "text": "Here’s how. A camera films the waves: forty pixels across, and no depth in it anywhere."
+  "text": "Here’s how. A camera films the waves. There’s no depth in it anywhere."
  },
  {
   "part": "waves",
   "at": 0.4,
-  "text": "Each pixel flickers as waves go by. A Fourier transform sorts the flicker into ten groups, from long swell to short chop."
+  "text": "Each pixel flickers as waves go by. A Fourier transform sorts the flicker into ten groups."
  },
  {
   "part": "stripes",
   "at": 0.4,
-  "text": "Now the trick. Stack one column of pixels over time, and every stripe is a wave. In shallow water the wave slows down, and its stripe bends."
+  "text": "Now the trick. Stack one column of pixels over time, and every stripe is a wave. In shallow water it slows down, and its stripe bends."
  },
  {
   "part": "timing",
   "at": 0.4,
-  "text": "Speed gives you depth. But one pixel at a time, that’s off by 75 centimeters on average, or 41 with the neighbors averaged in."
+  "text": "Speed gives you depth. One pixel at a time, that’s off by 75 centimeters, or 41 with the neighbors averaged in."
  },
  {
   "part": "network",
   "at": 0.4,
-  "text": "So a neural network weighs all the timings together. 52 maps go in. Depth, current and doubt come out. Here it’s off by 8 centimeters."
+  "text": "So a neural network weighs all the timings together. It trained on 2,260 beaches we made up. Here it’s off by 8 centimeters."
  },
  {
-  "part": "learn",
+  "part": "duck",
   "at": 0.4,
-  "text": "It learned on 2,260 beaches that don’t exist. Watch it practice, tested on three real seabeds it never trained on."
+  "text": "Now real video. Cameras at Duck filmed the waves the day the Army Corps measured the seabed."
  },
  {
-  "part": "wall",
+  "part": "duck",
+  "at": 6.8,
+  "text": "Lull reads it live in the browser, and ends up 30 centimeters off. The standard method gets 27. A guess with no video gets 56."
+ },
+ {
+  "part": "days",
   "at": 0.4,
-  "text": "Then we gave it 294 pieces of real seabed from 71 published surveys, under simulated waves."
+  "text": "We asked it for currents too. On the calm day it flagged nothing. Two days later, in rough surf, it flagged every stretch."
  },
  {
-  "part": "wall",
+  "part": "days",
   "at": 8.2,
-  "text": "It was off by 26 centimeters on average. A guess with no video is off by 72."
+  "text": "Nobody measured them, so that’s a hint, not a score. Its depths were worse that day, 63 centimeters off."
+ },
+ {
+  "part": "yours",
+  "at": 0.4,
+  "text": "You can try your own clip. Mark a patch of sea, say how big it is, and Lull paints the depths back on. This one came out 27 centimeters off."
+ },
+ {
+  "part": "guard",
+  "at": 0.4,
+  "text": "For a lifeguard it could look like this, with red where Lull reads water running out. It’s a mock-up."
+ },
+ {
+  "part": "wall",
+  "at": 0.4,
+  "text": "We tested it on 294 pieces of real seabed, from 71 published surveys, under simulated waves."
+ },
+ {
+  "part": "wall",
+  "at": 7.2,
+  "text": "It was 26 centimeters off on average. A guess with no video is 72 off."
  },
  {
   "part": "moves",
   "at": 0.4,
-  "text": "Why keep looking? Because sand moves. At Duck, 80% of the surf zone rose or fell by more than two meters in four years."
- },
- {
-  "part": "moves",
-  "at": 10.4,
-  "text": "This hook of sand, built by the Dutch, lost 297 meters off its tip in four."
- },
- {
-  "part": "duck",
-  "at": 0.4,
-  "text": "Last, real video. Cameras at Duck filmed the waves on the day the Army Corps measured the seabed."
- },
- {
-  "part": "duck",
-  "at": 7.6,
-  "text": "Lull was off by 30 centimeters. The standard method gets 27, and a guess with no video 56."
- },
- {
-  "part": "duck",
-  "at": 14.6,
-  "text": "On a recording from two days after the survey, Lull did worse: 63."
+  "text": "And sand moves. At Duck, 80% of the surf zone was more than two meters higher in one survey than in another."
  },
  {
   "part": "end",
   "at": 0.4,
-  "text": "A camera and some physics can read sand that nobody on the beach can see. Next, we want to test it on a real rip."
+  "text": "A camera and some physics can read sand you can’t see. Next, we want to test it on a measured rip."
  }
 ]

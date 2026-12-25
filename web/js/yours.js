@@ -256,7 +256,7 @@ function draw() {
       pen.lineTo(...to);
       pen.stroke();
     };
-  if (paint) {
+  if (paint && shown > 0) {
     pen.save();
     pen.beginPath(); // the reading comes in from the sea to the shore
     const [a, b] = [dot(0, 0), dot(1, 0)],
@@ -379,4 +379,4 @@ new IntersectionObserver(([e]) => {
   if (seen) turn = requestAnimationFrame(frame);
 }).observe(view);
 sample().catch(fails);
-window.yours = { get result() { return result; }, get corners() { return corners; }, film, draw }; // for tests
+window.yours = { get result() { return result; }, get corners() { return corners; }, film, draw, veil: () => (shown = -1), point: (x, y) => (pointed = [x, y]) }; // for tests and filming

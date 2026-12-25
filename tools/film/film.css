@@ -88,24 +88,73 @@ body {
 #code #date {
   font-size: 76px;
 }
-#extra .duck {
-  position: absolute;
-  inset: 0;
-  padding: 50px 50px;
+#extra.results,
+#extra.both,
+#extra.yours {
+  padding: 50px;
+  display: grid;
   gap: 24px;
   align-content: center;
+  color: var(--light);
 }
-#extra .duck figcaption {
+#extra .duck {
+  gap: 24px;
+}
+#extra figcaption {
   font-size: 19px;
 }
-#extra .duck .cut {
+#extra .cut {
   padding: 0;
 }
-#extra .duck .cut canvas {
+#extra .cut canvas {
   height: 420px;
 }
-#extra .duck .cut label {
+#extra .cut label {
   display: none;
+}
+#extra .days {
+  margin: 0;
+  gap: 24px;
+}
+#extra .days figcaption {
+  font-size: 22px;
+}
+#extra.yours {
+  padding: 0;
+}
+#extra #yours {
+  padding: 0;
+  max-width: none;
+}
+#yours h2,
+#yours .intro,
+#yours .fine,
+#yours #sample,
+#yours label.go {
+  display: none;
+}
+#yours .key,
+#yours .bench {
+  margin: 26px 44px;
+  font-size: 22px;
+  grid-template-columns: 1fr;
+}
+#yours .bench label {
+  font-size: 22px;
+}
+#yours .bench input {
+  font-size: 26px;
+  width: 120px;
+}
+#yours #read-it {
+  font-size: 24px;
+  background: var(--yellow);
+  color: var(--ink);
+}
+#yours #yours-now {
+  font-size: 38px;
+  min-height: 2.8em;
+  order: 2;
 }
 #code pre > * {
   display: block;
@@ -134,4 +183,7 @@ body {
 #code .link {
   font-size: 40px;
   font-weight: 650;
+}
+#extra.both {
+  padding: 26px;
 }

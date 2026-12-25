@@ -122,6 +122,7 @@ function play(now) {
 const worker = new Worker(new URL("./tower-worker.js", import.meta.url), { type: "module" }),
   cm = (v) => `${Math.round(v * 100)} cm`,
   MINUTES = [4, 9, 13, 17],
+  told = [], // the average depths after each piece
   errors = [];
 let sum = null,
   busy = false,
@@ -148,8 +149,16 @@ worker.onmessage = ({ data: m }) => {
   }
   if (m.film) return load(m.film);
   sum = sum ? sum.map((v, n) => v + m.depth[n]) : m.depth;
-  const mean = sum.map((v) => v / (m.k + 1));
-  errors.push(score(mean, live.points));
+  told.push(sum.map((v) => v / (m.k + 1)));
+  errors.push(score(told[m.k], live.points));
+  put(told[m.k]);
+  busy = false;
+  now(m.ms);
+  ladder();
+  setTimeout(next, still ? 0 : 900);
+};
+/** Puts a reading on the map, sweeping in from the sea. */
+function put(mean) {
   for (let i = 0; i < d.rows; i++)
     for (let j = 0; j < d.cols; j++)
       d.lull[i * d.cols + j] = i + TOP < TALL && d.survey[i * d.cols + j] !== NONE ? Math.round(mean[(i + TOP) * WIDE + j + LEFT] * 100) : NONE;
@@ -159,18 +168,14 @@ worker.onmessage = ({ data: m }) => {
   s.sweep = still ? 1 : 0;
   s.draw();
   slice();
-  busy = false;
-  now(m.ms);
-  ladder();
-  setTimeout(next, still ? 0 : 900);
-};
+}
 function now(ms) {
   const n = errors.length,
     b = $("#more");
   $("#tower-now").innerHTML = !n
     ? "Your browser is reading the first four minutes…"
     : `<b>${cm(errors[n - 1])}</b> off on average, after ${n === 4 ? "all 17" : MINUTES[n - 1]} minutes of film.${n === 1 && ms ? ` Reading them took your browser ${(ms / 1000).toFixed(1)} seconds.` : ""}`;
-  b.disabled = busy || want === 4;
+  b.disabled = want === 4;
   b.hidden = n === 4;
   b.textContent = want === 4 ? "Reading…" : "Read all 17 minutes";
 }
@@ -339,4 +344,4 @@ document.fonts.ready.then(redraw);
 set(at);
 redraw();
 now();
-window.reading = { errors, strips, frame: play, get film() { return film; } }; // for tests and filming
+window.reading = { errors, strips, set, again: (k) => put(told[k]), blank: () => (d.lull.fill(NONE), Object.assign(strips.lull, { base: null, old: null }), strips.lull.x.clearRect(0, 0, 9999, 9999), set(at)), frame: play, get film() { return film; } }; // for tests and filming

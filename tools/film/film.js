@@ -12,7 +12,6 @@ const $ = (q) => document.querySelector(q),
 const words = await get("/tools/film/words.json", "json"),
   P = N * M;
 $("#store").innerHTML = (await get("/web/index.html", "text")).match(/<body>([\s\S]*)<noscript>/)[1].replace(/id="(stage|sea|ink)"/g, "");
-await import("/web/js/results.js");
 
 const surf = await Surf.load(await get("/web/surf.wasm", "arrayBuffer"));
 const reader = await Reader.load(
@@ -78,28 +77,34 @@ const V = (...a) => new THREE.Vector3(...a);
 const VIEWS = {
   glass: [V(-222, 262, 236), V(-6, -78, -112), 1],
   shore: [V(8, 62, 92), V(4, 0, -52), 0],
+  tower: [V(0, 100, 146), V(0, 0, -62), 0],
 };
 // which picture each part of the video uses, and what goes beside it
 const real = (await get("/web/data/real.json", "json")).scores,
   off_ = (place, what) => `${Math.round(real[place][what] * 100)} cm`;
+const pick = (name, what) => `${Math.round(name[what] * 100)} cm`,
+  duck = numbers.duck;
 const PARTS = {
   top: { view: "glass", title: "#lull h2", maps: true, surface: 12, swim: [2, 11.5] },
-  places: { view: "glass", heading: "Real seabeds, simulated waves", maps: true, visits: [[7.4, "pipeline"], [12.8, "duck"], [17.2, "sandmotor"]] },
+  places: { view: "glass", heading: "Real seabeds, simulated waves", maps: true, visits: [[7.4, "pipeline"], [12.2, "duck"], [15.6, "sandmotor"]] },
   film: { flat: "film", from: "#film" },
   waves: { flat: "waves", from: "#waves" },
   stripes: { flat: "stripes", title: "#timing-step h2" },
   timing: { flat: "timing", title: "#compare-step h2", code: "#compare-step .code" },
   network: { flat: "network", from: "#network" },
+  duck: { page: "results", title: "#proof h2", show: ["#tower", ".cut"], list: [[8.6, pick(duck.lull, "mae"), "Lull"], [11, pick(duck.cbathy, "mae"), "cBathy, the standard method"], [13.2, pick(duck["no video"], "mae"), "a guess with no video"]] },
+  days: { heading: "A calm day and a rough one", show: [".days"], class: "both", list: [[2.6, `${numbers.flow.nov16.flagged} of ${numbers.flow.nov16.films}`, "two-minute stretches flagged on the calm day"], [5, `${numbers.flow.nov18.flagged} of ${numbers.flow.nov18.films}`, "flagged in rough surf"]] },
+  yours: { page: "yours", title: "#yours h2", show: ["#yours"] },
+  guard: { view: "tower", title: "#guard h2" },
   learn: { page: "learn", title: "#learn h2", show: ["#replay"] },
-  wall: { page: "wall", title: "#real h2", show: ["#wall"], press: [[0, "[data-side=sand]"], [4.2, "[data-side=read]"], [8.2, "[data-sort=error]"]], list: [[8.4, off_("all", "error"), "average depth error"], [11.2, off_("all", "no_video"), "for a guess with no video"]] },
-  moves: { page: "years", title: "#moves h2", show: ["#sand"], beside: ["#date"], coasts: [[0, "duck", 38], [9.8, "sandmotor", 31]] },
-  duck: { extra: ".duck", title: "#proof h2", list: [[7.8, "30 cm", "Lull"], [9.4, "27 cm", "cBathy, the standard method"], [11.4, "56 cm", "a guess with no video"], [14.8, "63 cm", "Lull, two days later"]] },
+  wall: { page: "wall", heading: `${numbers.real.all.seabeds} pieces of real seabed`, show: ["#wall"], press: [[0, "[data-side=sand]"], [3.8, "[data-side=read]"], [7.4, "[data-sort=error]"]], list: [[7.6, off_("all", "error"), "average depth error"], [10, off_("all", "no_video"), "for a guess with no video"]] },
+  moves: { page: "years", title: "#moves h2", show: ["#sand"], beside: ["#date"], coasts: [[0, "duck", 38]] },
   end: { view: "glass", title: "#lull h2", link: "lull-rips.vercel.app", late: 40 },
 };
 let part_ = null,
   t = 0,
   clock = surf.time - 0.125;
-const borrowed = [];
+const rest = (ms) => new Promise((f) => setTimeout(f, ms));
 async function open(name) {
   part_ = PARTS[name];
   part_.name = name;
@@ -126,17 +131,39 @@ async function open(name) {
   if (part_.list)
     $("#code").innerHTML = `<dl>${part_.list.map(([, a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join("")}</dl>`;
   if (part_.visits) $("#code").innerHTML = "<dl></dl>";
-  if (part_.page) {
+  if (part_.show) {
     // the page's own section, moved onto the stage
     for (const q of part_.show) $("#extra").append(store.querySelector(q));
+    $("#extra").className = part_.class || part_.page;
+    for (const i of $("#extra").querySelectorAll("img")) await ((i.loading = "eager"), i.decode());
+  }
+  if (part_.page) {
     for (const q of part_.beside || []) $("#code").append(store.querySelector(q));
-    $("#extra").className = part_.page;
     await import(`/web/js/${part_.page}.js`);
     if (part_.coasts) for (const [, id] of [...part_.coasts].reverse()) await sandYears.choose(id);
-    await new Promise((f) => setTimeout(f, 400)); // let it notice that it can be seen
+    await rest(400); // let it notice that it can be seen
+  }
+  if (name === "duck") {
+    // read all of it first, then show each reading when the words get there
+    $("#store #more").click();
+    while (reading.errors.length < 4) await rest(100);
+    reading.blank();
+  }
+  if (name === "yours") {
+    while ($("#read-it").disabled) await rest(100);
+    $("#read-it").click();
+    while (!yours.result) await rest(100);
+    yours.film.pause();
+    yours.veil();
+    part_.corners = yours.corners.map((p) => p.slice());
+    $("#yours-now").textContent = "";
+  }
+  if (name === "guard") {
+    world.plant([222, 254]);
+    world.setGuess(read);
   }
   if (part_.link) $("#code").innerHTML = `<p class="link">${part_.link}</p>`;
-  if (part_.maps || part_.extra) $("#extra").append(store.querySelector(part_.maps ? "#maps" : part_.extra)); // moved, so its canvases keep their pictures
+  if (part_.maps) $("#extra").append(store.querySelector("#maps")); // moved, so its canvases keep their pictures
   $("#ink").style.opacity = part_.flat ? 1 : 0;
   $("#sea").style.opacity = part_.view ? 1 : 0;
   world.showGuess(part_.view === "glass");
@@ -186,8 +213,22 @@ function travel() {
   }
   for (const row of $("#code dl").children) row.style.opacity = smooth(+row.dataset.at, +row.dataset.at + 0.4, t);
 }
+/** Your own clip: the corners slide into place, the reading comes in, and a finger goes over it. */
+async function clip() {
+  const { film, corners } = yours,
+    k = 1 - smooth(1.2, 3.6, t),
+    shift = [[60, 26], [-90, 20], [-120, 40], [110, 30]];
+  corners.forEach((c, i) => ((c[0] = part_.corners[i][0] + (shift[i][0] / 1280) * k), (c[1] = part_.corners[i][1] + (shift[i][1] / 364) * k)));
+  if (t < 6) yours.veil();
+  yours.point(...(t > 8.4 ? [0.3 + 0.35 * smooth(8.4, 12.4, t), 0.5 + 0.1 * Math.sin(t)] : [-1, -1]));
+  if (Math.abs(t - 8) < 0.02) $("#yours-now").innerHTML = `<b>${Math.round(yours.result.error * 100)} cm off</b> on average, against the survey made that day.`;
+  film.pause();
+  film.currentTime = (t * 6) % 126;
+  await new Promise((f) => film.addEventListener("seeked", f, { once: true }));
+}
 let pressed = 0;
-function frame() {
+async function frame() {
+  if (part_.name === "yours") await clip();
   tick(1000 / 30);
   if (part_.visits) travel();
   const f = ((t * 24) | 0) % 256,
@@ -215,9 +256,8 @@ function frame() {
     sandYears.set(last * smooth(from + 0.8, to - 1, t));
   }
   if (part_.name === "duck") {
-    const s = $("#extra #along");
-    s.value = 15 + 70 * (0.5 - 0.5 * Math.cos(t * 0.35));
-    s.oninput({ target: s });
+    [6.4, 7.6, 8.8, 10].forEach((at, k) => t >= at && t < at + 1 / 30 && reading.again(k));
+    reading.set(Math.round(15 + 70 * (0.5 - 0.5 * Math.cos(t * 0.35))));
   }
   if (part_.view) {
     sail();
@@ -236,12 +276,13 @@ function frame() {
     world.camera.lookAt(V1);
     world.camera.updateMatrixWorld();
     world.glass = g * smooth(0.02, 0.98, sink);
+    if (part_.name === "guard") world.u.uMark.value = smooth(1.6, 3.2, t);
     world.draw(clock, 1 / 30);
   }
   t += 1 / 30;
 }
 /** Moves on without drawing, to start in the middle. */
-const skip = (n) => {
+const skip = async (n) => {
   if (part_.view) {
     world.grow = 1;
     for (let k = 0; k < Math.min(n, 60); k++) world.moveCurrent(1 / 30);
@@ -250,7 +291,7 @@ const skip = (n) => {
       world.flowSand(1 / 30);
       sail();
     }
-  } else if (part_.page) for (let k = 0; k < n; k++) frame();
+  } else if (part_.show) for (let k = 0; k < n; k++) await frame();
   else t += n / 30;
 };
 const off = (g, real = read.real) => {
@@ -265,4 +306,4 @@ const off = (g, real = read.real) => {
 };
 await document.fonts.load("700 40px Bricolage");
 await document.fonts.ready;
-window.video = { open, frame, skip, where: () => surf.you && [SHORE - surf.you.x, surf.you.t], facts: { formula: off(formula), blended: off(textbookMap(blend(feat))), net: off(read.depth) } };
+window.video = { open, frame, skip, where: () => surf.you && [SHORE - surf.you.x, surf.you.t], rips: () => [read.um, read.depth], facts: { formula: off(formula), blended: off(textbookMap(blend(feat))), net: off(read.depth) } };
