@@ -78,7 +78,7 @@ For scale: Duck was surveyed 39 times from May 2015 to April 2019. On the ground
 
 - Lull is a teaching tool and an experiment. It doesn't say whether a beach is safe.
 - The depth score that counts is one beach on one calm day. The current estimate has only been scored against simulations, because nobody measured the currents at Duck.
-- Reading your own clip is an experiment. The only real camera it has been checked on is Duck's. Two minutes of it, redrawn as a single slanted view, came through the whole tool 31 cm off. Read straight from above, eight stretches of the same rectangle gave 20 to 42 cm, 26 on average. It needs a still camera and a rectangle of known size: get the size out to sea 10% wrong and the depths come out 15 to 20% wrong. When it can't find waves coming in, it gives no answer.
+- Reading your own clip is an experiment. The only real camera it has been checked on is Duck's. Two minutes of it, redrawn as a single slanted view, came through the whole tool about 30 cm off. Read straight from above, eight stretches of the same rectangle gave 20 to 42 cm, 26 on average. It needs a still camera and a rectangle of known size: get the size out to sea 10% wrong and the depths come out 15 to 20% wrong. When it can't find waves coming in, it gives no answer.
 - The Sand Motor surveys come on a 50 m grid, so small bars and gaps there are smoothed away.
 - The wave model ignores wind, tides that change during a run, and sand that moves.
 
