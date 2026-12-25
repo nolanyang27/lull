@@ -26,7 +26,7 @@ text = f"""**On {s['beaches']} simulated beaches kept out of training** ({s['cli
 | cBathy, the standard method | {cm(d['cbathy']['mae'])} | {cm(d['cbathy']['mae 0.5-2 m'])} | {cm(d['cbathy']['mae 2-4 m'])} | {cm(d['cbathy']['mae 4-7 m'])} |
 | No video, average simulated profile from the waterline | {cm(d['no video']['mae'])} | {cm(d['no video']['mae 0.5-2 m'])} | {cm(d['no video']['mae 2-4 m'])} | {cm(d['no video']['mae 4-7 m'])} |
 
-The page reads the same video live, two minutes at a time, once each and without the mirror image. Its eight readings are off by {min(live['alone']) * 100:.0f} to {cm(max(live['alone']))}. Averaged as they come in, they go from {cm(live['together'][0])} to {cm(live['together'][-1])}. A test checks that the browser's code gets the same scores as PyTorch.
+The page reads the same video live, the same way. After the first four minutes it is off by {cm(live['together'][0])}, and after all of them by {cm(live['together'][-1])}. A test checks that the browser's code gets PyTorch's score. With only two minutes, read once, the error is {min(live['short']) * 100:.0f} to {cm(max(live['short']))} depending on which two.
 
 cBathy is better overall. Lull is closer in the shallowest water, though that column is only {d['shallow']['points']} points. Restricted to the {d['shallow']['sure']} where cBathy trusts itself (its error estimate is under 0.5 m), the shallow errors are {cm(d['shallow']['lull'])} and {cm(d['shallow']['cbathy'])}.
 

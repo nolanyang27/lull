@@ -29,8 +29,8 @@ test("the page's network gives PyTorch's answer", async () => {
 test("the browser reads the real video from Duck and scores what PyTorch scored", async () => {
   const r = await Reader.load(file("../web/net.wasm"), buf(file("../web/data/net.bin")), json("../web/data/net.json")),
     live = json("../web/data/duck/live.json");
-  const film = await unpack(new Blob([file("../web/data/duck/video6.bin")]).stream());
-  assert.ok(Math.abs(score(readFilm(film, r), live.points) - live.alone[6]) < 0.001);
+  const film = await unpack(new Blob([file("../web/data/duck/video3.bin")]).stream());
+  assert.ok(Math.abs(score(readFilm(film, r), live.points) - live.alone[3]) < 0.001);
 });
 test("the formula on the page recovers depth from a clean wave", () => {
   // one wave, sampled as the camera would, moving at the speed Airy theory gives for 3 m of water

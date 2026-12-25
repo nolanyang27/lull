@@ -151,17 +151,17 @@
     <div class="reading">
       <div>
         <p id="tower-now" role="status"></p>
-        <p><button class="go" id="more" type="button">Read the other 15 minutes</button></p>
-        <p class="fine">Each two minutes gives a separate reading, and Lull averages them. Alone, the eight are off by 26 to 41 cm.</p>
+        <p><button class="go" id="more" type="button">Read the other 13 minutes</button></p>
+        <p class="fine">The film comes in four pieces. Lull reads each one twice, once as it is and once mirrored, and averages everything it has. With only two minutes, read once, it’s off by 26 to 41 cm, depending on which two.</p>
       </div>
-      <figure><canvas id="ladder" role="img" aria-label="Lull’s average error after each two minutes of film"></canvas><figcaption>Average depth error in centimeters as the film goes on. The dashed line is the standard method, at <span data-n="duck.cbathy.mae" data-as="cm"></span>.</figcaption></figure>
+      <figure><canvas id="ladder" role="img" aria-label="Lull’s average error as the film goes on"></canvas><figcaption>Average depth error in centimeters as the film goes on. The dashed line is the standard method, at <span data-n="duck.cbathy.mae" data-as="cm"></span>.</figcaption></figure>
     </div>
     <figure class="cut"><canvas id="cut" role="img" aria-label="A slice through the seabed: the survey, Lull and the standard method"></canvas>
       <label>Slide along the beach <input id="along" type="range" min="0" max="100" value="20"></label></figure>
     <dl id="scores">
-      <div><dt data-n="duck.lull.mae" data-as="cm"></dt><dd>is our main score for this film. It comes from four-minute pieces, each read a second time as a mirror image. A guess with no video is off by <span data-n="duck.no video.mae" data-as="cm"></span>.</dd></div>
+      <div><dt data-n="duck.lull.mae" data-as="cm"></dt><dd>on average over the whole film, from a network that has only ever trained on made-up beaches. A guess with no video is off by <span data-n="duck.no video.mae" data-as="cm"></span>.</dd></div>
       <div><dt data-n="duck.lull.shallow" data-as="cm"></dt><dd>in water from half a meter to 2 m deep, where people stand, at <span data-n="duck.shallow.points"></span> of the <span data-n="duck.points"></span> points. The standard method is off by <span data-n="duck.cbathy.shallow" data-as="cm"></span> there.</dd></div>
-      <div><dt data-n="duck.cbathy.mae" data-as="cm"></dt><dd>for that method overall. It’s called <a href="https://doi.org/10.1002/jgrc.20199">cBathy</a>, and it fits the wave physics directly. Lull, which has only ever trained on made-up beaches, comes within <span id="gapcm"></span> of it.</dd></div>
+      <div><dt data-n="duck.cbathy.mae" data-as="cm"></dt><dd>for that method overall. It’s called <a href="https://doi.org/10.1002/jgrc.20199">cBathy</a>, and it fits the wave physics directly. Lull comes within <span id="gapcm"></span> of it.</dd></div>
     </dl>
   </article>
 </div>

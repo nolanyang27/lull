@@ -60,7 +60,7 @@ npm test           # wave physics, and the page's network against PyTorch (about
 | cBathy, the standard method | 27 cm | 61 cm | 19 cm | 26 cm |
 | No video, average simulated profile from the waterline | 56 cm | 48 cm | 65 cm | 53 cm |
 
-The page reads the same video live, two minutes at a time, once each and without the mirror image. Its eight readings are off by 26 to 41 cm. Averaged as they come in, they go from 38 cm to 28 cm. A test checks that the browser's code gets the same scores as PyTorch.
+The page reads the same video live, the same way. After the first four minutes it is off by 32 cm, and after all of them by 30 cm. A test checks that the browser's code gets PyTorch's score. With only two minutes, read once, the error is 26 to 41 cm depending on which two.
 
 cBathy is better overall. Lull is closer in the shallowest water, though that column is only 144 points. Restricted to the 128 where cBathy trusts itself (its error estimate is under 0.5 m), the shallow errors are 23 cm and 50 cm.
 

@@ -1,7 +1,7 @@
-// The real beach on video. The film plays, a worker reads it two minutes at a time, and each reading is averaged
+// The real beach on video. The film plays, a worker reads it about four minutes at a time, and each reading is averaged
 // with the ones before and scored against the survey made that day.
 import { clamp, smooth } from "./beach.js";
-import { score, TALL, WIDE } from "./tower.js";
+import { score, TALL, WIDE, LONG } from "./tower.js";
 const $ = (q) => document.querySelector(q),
   still = matchMedia("(prefers-reduced-motion: reduce)").matches,
   json = async (f) => (await fetch(`data/${f}.json`)).json();
@@ -104,9 +104,9 @@ function load(f) {
 function play(now) {
   if (!film) return;
   const s = strips.frame,
-    f = still ? 0 : ((now / 1000) * 16) % 256,
+    f = still ? 0 : ((now / 1000) * 16) % LONG,
     a = (f | 0) * TALL * WIDE,
-    b = (((f | 0) + 1) % 256) * TALL * WIDE,
+    b = (((f | 0) + 1) % LONG) * TALL * WIDE,
     k = f % 1;
   for (let i = 0; i < d.rows; i++)
     for (let j = 0; j < d.cols; j++) {
@@ -126,10 +126,11 @@ function play(now) {
 // ---- reading it ----
 const worker = new Worker(new URL("./tower-worker.js", import.meta.url), { type: "module" }),
   cm = (v) => `${Math.round(v * 100)} cm`,
+  MINUTES = [4, 9, 13, 17],
   errors = [];
 let sum = null,
   busy = false,
-  want = 1, // how many of the eight pieces to read
+  want = 1, // how many of the four pieces to read
   stop = false;
 function next() {
   if (busy || errors.length >= want || stop) return;
@@ -172,19 +173,19 @@ function now(ms) {
   const n = errors.length,
     b = $("#more");
   $("#tower-now").innerHTML = !n
-    ? "Your browser is reading the first two minutes…"
-    : `<b>${cm(errors[n - 1])}</b> off on average, after ${n === 8 ? "all 17" : n * 2} minutes of film.${n === 1 && ms ? ` Reading them took your browser ${(ms / 1000).toFixed(1)} seconds.` : ""}`;
-  b.disabled = busy || want === 8;
-  b.hidden = n === 8;
-  b.textContent = want === 8 ? "Reading…" : "Read the other 15 minutes";
+    ? "Your browser is reading the first four minutes…"
+    : `<b>${cm(errors[n - 1])}</b> off on average, after ${n === 4 ? "all 17" : MINUTES[n - 1]} minutes of film.${n === 1 && ms ? ` Reading them took your browser ${(ms / 1000).toFixed(1)} seconds.` : ""}`;
+  b.disabled = busy || want === 4;
+  b.hidden = n === 4;
+  b.textContent = want === 4 ? "Reading…" : "Read the other 13 minutes";
 }
 $("#more").onclick = () => {
-  want = 8;
+  want = 4;
   now();
   next();
 };
 
-/** The error after each two minutes, beside a guess with no video and the standard method. */
+/** The error after each four minutes, beside a guess with no video and the standard method. */
 function ladder() {
   const c = $("#ladder"),
     w = c.clientWidth,
@@ -199,7 +200,7 @@ function ladder() {
   const L = 2,
     R = w - 4,
     B = h - 26,
-    X = (k) => L + 18 + (k / 7) * (R - L - 36),
+    X = (k) => L + 50 + (k / 3) * (R - L - 100),
     Y = (v) => B - (v / 0.62) * (B - 8);
   const line = (v, text, dash, above) => {
     x.strokeStyle = "#41606a";
@@ -212,11 +213,11 @@ function ladder() {
     x.fillStyle = "#0a2630";
     x.fillText(text, L, Y(v) + (above ? -7 : 17));
   };
-  for (let k = 0; k < 8; k++) {
+  for (let k = 0; k < 4; k++) {
     const v = errors[k];
     x.fillStyle = v ? "#ffc93c" : "rgb(10 38 48 / .07)";
     const y = v ? Y(v) : B - 6,
-      wide = Math.min(46, (R - L) / 9);
+      wide = Math.min(96, (R - L) / 5);
     x.fillRect(X(k) - wide / 2, y, wide, B - y);
     x.fillStyle = "#0a2630";
     x.textAlign = "center";
@@ -225,7 +226,7 @@ function ladder() {
       x.fillText(Math.round(v * 100), X(k), B - 9);
       x.font = "14px Bricolage, sans-serif";
     }
-    x.fillText(k === 7 ? "17 min" : (k + 1) * 2, X(k), h - 7);
+    x.fillText(`${MINUTES[k]} min`, X(k), h - 7);
     x.textAlign = "left";
   }
   line(d.score["no video"].mae, `A guess with no video: ${cm(d.score["no video"].mae)}`, [2, 5], true);

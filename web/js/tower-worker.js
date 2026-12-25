@@ -1,4 +1,4 @@
-// Off the main thread: fetches two minutes of the tower's video at a time and reads them.
+// Off the main thread: fetches four minutes of the tower's video at a time and reads them.
 import { Reader } from "./read.js";
 import { unpack, readFilm } from "./tower.js";
 const get = async (p) => {
