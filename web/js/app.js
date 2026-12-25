@@ -433,8 +433,10 @@ function aim(dt, t) {
 }
 
 // ---- loop ----
-let ratio = Math.min(devicePixelRatio || 1, 2),
-  slow = 0,
+const budget = () => Math.min(devicePixelRatio || 1, 2, Math.sqrt(2.4e6 / (innerWidth * innerHeight)));
+let ratio = budget(), // canvas pixels per CSS pixel, kept to what any laptop can fill
+  pace = 0.016,
+  settled = 0,
   W = 0,
   H = 0;
 function size() {
@@ -449,21 +451,22 @@ let prev = performance.now(),
 function loop(now) {
   const dt = Math.min(0.1, (now - prev) / 1000);
   prev = now;
-  if (dt > 0.03) {
-    if (++slow > 50 && ratio > 0.6) {
-      ratio *= 0.8;
-      slow = 0;
-      size();
-    }
-  } else slow = Math.max(0, slow - 1);
+  pace += (dt - pace) * 0.08; // if frames still come slowly, draw fewer pixels
+  if (++settled > 40 && pace > 0.024 && ratio > 0.55) {
+    ratio *= 0.8;
+    settled = 0;
+    size();
+  }
   const s = where();
   document.body.classList.toggle("reading", $("#page").getBoundingClientRect().top < 70);
   if (s !== scene) enter(s);
   if (queue.length) {
     if (!clock) clock = queue[0].time;
-    clock += dt * speed;
-    const newest = queue[queue.length - 1].time;
-    if (clock < newest - 0.5 * speed - 0.3) clock = newest - 0.25 * speed;
+    // stay a little behind the newest frame, and drift back there gently instead of jumping
+    const newest = queue[queue.length - 1].time,
+      late = newest - 0.12 * speed - 0.15 - clock;
+    if (Math.abs(late) > speed + 1) clock += late;
+    else clock += dt * speed * (1 + clamp(late / speed, -0.5, 0.5));
     clock = Math.min(clock, newest);
     while (queue.length && (!world.times || world.times[1] < clock)) {
       const f = queue.shift();
@@ -478,7 +481,8 @@ function loop(now) {
     while (queue.length > 1 && queue[0].time <= world.times[1]) queue.shift();
   }
   aim(dt, now / 1000);
-  if (world.eta && canvas.dataset.pause !== "1") world.draw(clock, dt);
+  const covered = $("#page").getBoundingClientRect().top <= 0; // nothing to see, so don't draw
+  if (world.eta && !covered && canvas.dataset.pause !== "1") world.draw(clock, dt);
   tags();
   requestAnimationFrame(loop);
 }

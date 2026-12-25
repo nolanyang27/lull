@@ -3,22 +3,22 @@ export const common = /* glsl */ `
 precision highp float;
 #define PI 3.14159265
 uniform float uTime, uGlass, uLift;
-uniform vec3 uSun, uEye;
+uniform vec3 uSun, uEye; uniform sampler2D uNoise;
 float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
-  return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
+float noise(vec2 p){ vec2 i = floor(p), f = p - i; return texture2D(uNoise, (i + f*f*(3.-2.*f) + .5)/256.).r; }
 float fbm(vec2 p){ float a = .5, s = 0.; for(int i=0;i<5;i++){ s += a*noise(p); p = mat2(1.6,1.2,-1.2,1.6)*p + 7.; a *= .5; } return s; }
-vec3 sky(vec3 d){
+vec3 night(vec3 d){ return mix(vec3(.010,.017,.022), vec3(.003,.005,.008), smoothstep(0., .5, abs(d.y))); }
+vec3 day(vec3 d){
   float h = max(d.y, 0.);
   vec3 low = vec3(.80,.44,.25), mid = vec3(.24,.33,.42), top = vec3(.030,.075,.14);
   vec3 c = mix(low, mid, smoothstep(0., .17, h)); c = mix(c, top, smoothstep(.08, .55, h));
   float s = max(dot(d, uSun), 0.);
   c += vec3(1.,.62,.32) * (pow(s, 5.)*.16 + pow(s, 50.)*.42) + vec3(1.,.86,.65)*smoothstep(.99965,.99985,s)*9.;
+  if (h < .015) return c;
   float w = fbm(vec2(d.x*2.2/(h+.16), 1.6/(h+.10)) + 3.);
-  c = mix(c, c*1.05 + vec3(.12,.06,.035), smoothstep(.48,.80,w)*smoothstep(.015,.10,h)*.6);
-  vec3 night = mix(vec3(.010,.017,.022), vec3(.003,.005,.008), smoothstep(0., .5, abs(d.y)));
-  return mix(c, night, uGlass);
+  return mix(c, c*1.05 + vec3(.12,.06,.035), smoothstep(.48,.80,w)*smoothstep(.015,.10,h)*.6);
 }
+vec3 sky(vec3 d){ return uGlass > .99 ? night(d) : mix(day(d), night(d), uGlass); }
 vec3 tone(vec3 c){ c *= .70; c = (c*(2.51*c+.03))/(c*(2.43*c+.59)+.14); return pow(clamp(c,0.,1.), vec3(1./2.2)); }
 `;
 
@@ -56,13 +56,14 @@ export const sea = {
     common +
     fields +
     /* glsl */ `
-varying vec3 vPos; varying float vFar;
+varying vec3 vPos; varying float vFar; varying vec2 vSlope;
 void main(){
   vec3 p = position; vec2 c = cell(p.xz);
   float inside = smoothstep(-uShore + 8., -uShore + 45., p.z);
-  float y = texture2D(uSea, c).r, far = 0.;
-  if (inside < 1.) for (int i=0;i<24;i++) far += uAmp[i]*cos(uWave[i].x*(p.z+uShore) + uWave[i].y*(p.x+uSpan.x*.5) - uWave[i].z*uTime + uWave[i].w);
-  y = mix(far*exp(-max(-uShore-p.z,0.)/900.), y, inside);
+  float y = texture2D(uSea, c).r, far = 0., fade = exp(-max(-uShore-p.z,0.)/900.); vSlope = vec2(0.);
+  if (inside < 1.) for (int i=0;i<24;i++) { float a = uWave[i].x*(p.z+uShore) + uWave[i].y*(p.x+uSpan.x*.5) - uWave[i].z*uTime + uWave[i].w;
+    far += uAmp[i]*cos(a); vSlope -= uAmp[i]*sin(a)*uWave[i].yx*fade; }
+  y = mix(far*fade, y, inside);
   p.y = y*1.25; vPos = p; vFar = 1.-inside;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
 }`,
@@ -70,8 +71,7 @@ void main(){
     common +
     fields +
     /* glsl */ `
-varying vec3 vPos; varying float vFar;
-uniform float uRip, uGrid;
+varying vec3 vPos; varying float vFar; varying vec2 vSlope;
 float lace(vec2 p, float t){
   vec2 w = vec2(noise(p*.35 + t*.05), noise(p*.35 + 9. - t*.04))*1.6;
   float a = abs(noise(p*.55 + w) - .5), b = abs(noise(p*1.25 + w*1.7 + 4.) - .5), c = noise(p*3.1 + w*2.);
@@ -81,10 +81,7 @@ void main(){
   vec2 c = cell(vPos.xz); vec4 s = texture2D(uSea, c); vec4 bed = texture2D(uBed, c); vec4 flow = texture2D(uFlow, c);
   float dist = length(uEye - vPos); vec3 view = (uEye - vPos)/dist;
   vec2 slope = s.gb; float foam = s.a;
-  if (vFar > 0.) {
-    vec2 q = vec2(0.); for (int i=0;i<24;i++){ float a = -uAmp[i]*sin(uWave[i].x*(vPos.z+uShore) + uWave[i].y*(vPos.x+uSpan.x*.5) - uWave[i].z*uTime + uWave[i].w); q += a*uWave[i].yx; }
-    slope = mix(slope, q*exp(-max(-uShore-vPos.z,0.)/900.), vFar); foam *= 1.-vFar;
-  }
+  slope = mix(slope, vSlope, vFar); foam *= 1.-vFar;
   float depth = max(s.r + bed.r, 0.);
   if (depth < .004 && vFar < .5) discard;
   // ripples too small for the simulation, drawn only
@@ -102,15 +99,26 @@ void main(){
   n = normalize(mix(n, vec3(0,1,0), clamp(dist/2600.,0.,.72)));
   float nv = max(dot(n, view), .02);
   float fres = .02 + .98*pow(1.-nv, 5.);
+  float glit = pow(max(dot(reflect(-uSun, n), view),0.), mix(420., 90., clamp(dist/500.,0.,1.)));
+  float f = foam*1.12, edge = smoothstep(.16,.02,depth)*.55*smoothstep(0.,.05,depth);
+  float cover = max(f, edge*.8*(1.-vFar)), w = 0.;
+  if (cover > .02) {
+    w = smoothstep(1.-cover*1.18, 1.18-cover*.72, lace(vPos.xz*vec2(.55,.8) + vec2(0., t*.10), t)*.95+.02);
+    w = max(w, smoothstep(.55,.95,f)*.93);
+  }
+  vec3 lookc = vec3(0.);
+  if (uGlass < .99) {
   vec3 rd = reflect(-view, n); rd.y = abs(rd.y);
   vec3 refl = sky(normalize(rd + vec3(0.,.015,0.)));
   refl = min(refl, vec3(2.4));
   // light through the water to the sand and back
   vec3 rf = refract(-view, n, .75); float path = depth/max(-rf.y,.25);
-  vec2 hit = vPos.xz + rf.xz*path; vec4 b2 = texture2D(uBed, cell(hit));
-  float grain = fbm(hit*.8)*.35+.8;
-  vec3 sand = vec3(.50,.385,.255)*grain*(.75+.25*dot(normalize(vec3(-b2.g,1.,-b2.b)), uSun)*2.);
-  float caust = pow(1.-abs(noise(hit*.9+t*.5+slope*4.)-noise(hit*1.1-t*.4)),7.); sand *= 1. + caust*.5*exp(-depth*.8);
+  vec3 sand = vec3(.4,.3,.2);
+  if (path < 7.) { // deeper than this no light comes back from the sand
+    vec2 hit = vPos.xz + rf.xz*path; vec4 b2 = texture2D(uBed, cell(hit));
+    sand = vec3(.50,.385,.255)*(fbm(hit*.8)*.35+.8)*(.75+.25*dot(normalize(vec3(-b2.g,1.,-b2.b)), uSun)*2.);
+    sand *= 1. + pow(1.-abs(noise(hit*.9+t*.5+slope*4.)-noise(hit*1.1-t*.4)),7.)*.5*exp(-depth*.8);
+  }
   vec3 absorb = vec3(.62,.21,.19); vec3 through = exp(-absorb*path*1.35);
   float cloud = clamp(foam*.8 + out_*.45, 0., 1.);
   vec3 body = mix(vec3(.018,.105,.118), vec3(.17,.235,.20), cloud*.75);
@@ -119,20 +127,15 @@ void main(){
   body += vec3(.05,.23,.185)*crest*(.18+.75*back)*smoothstep(-.02,-.22,slope.y*sign(1.));
   vec3 water = mix(body, sand, through);
   vec3 col = mix(water, refl, fres);
-  float glit = pow(max(dot(reflect(-uSun, n), view),0.), mix(420., 90., clamp(dist/500.,0.,1.)));
   col += vec3(1.,.78,.52)*glit*1.1;
   // foam, dragged by the water
-  float f = foam*1.12; float edge = smoothstep(.16,.02,depth)*.55*smoothstep(0.,.05,depth);
-  float cover = max(f, edge*.8*(1.-vFar));
-  float l = lace(vPos.xz*vec2(.55,.8) + vec2(0., t*.10), t);
-  float w = smoothstep(1.-cover*1.18, 1.18-cover*.72, l*.95+.02);
-  w = max(w, smoothstep(.55,.95,f)*.93);
   float lit = .62 + .5*max(dot(n, uSun),0.);
   col = mix(col, vec3(.96,.90,.84)*lit*(.86+.2*noise(vPos.xz*2.4)), w*.94);
   // distance haze
-  vec3 haze = sky(normalize(vec3(-view.x, .012, -view.z)));
+  vec3 haze = mix(day(normalize(vec3(-view.x, .012, -view.z))), vec3(.01,.017,.022), uGlass);
   col = mix(col, haze, 1.-exp(-pow(dist/2300., 1.5)));
-  vec3 lookc = tone(col);
+  lookc = tone(col);
+  }
   // glass: the surface becomes a thin lit skin over the seabed
   float line = pow(1.-nv, 3.); float ridge = smoothstep(.03,.16,length(slope));
   vec3 skin = vec3(.55,.80,.86)*(line*.20 + ridge*.20) + vec3(.9,.97,1.)*w*.30 + vec3(.8,.95,1.)*glit*.5;
@@ -156,29 +159,33 @@ void main(){ vec3 p = position; vec4 b = texture2D(uBed, cell(p.xz)); float d = 
     common +
     fields +
     /* glsl */ `
-varying vec3 vPos; varying vec3 vBed; uniform float uGuess; uniform sampler2D uNet;
+varying vec3 vPos; varying vec3 vBed; 
 void main(){
+  if (uGlass < .01 && vBed.r > .7) discard; // the sea above is opaque here and works out the sand's colour itself
+  if (uGlass > .5 && (abs(vPos.x) > uSpan.x*.5 - 1. || vPos.z < -uShore + 95. || vPos.z > 26.)) discard;
   float dist = length(uEye-vPos); vec3 view = (uEye-vPos)/dist;
   vec3 g = cross(dFdx(vPos), dFdy(vPos)); vec3 n = normalize(g); if (n.y < 0.) n = -n;
   vec2 p = vPos.xz;
+  float d = vBed.r; vec3 col = vec3(0.);
+  if (uGlass < .99) {
   float e = .25; vec2 mic = vec2(fbm(p*1.3+vec2(e,0.))-fbm(p*1.3-vec2(e,0.)), fbm(p*1.3+vec2(0.,e))-fbm(p*1.3-vec2(0.,e)));
   vec2 rip = vec2(0., cos(p.y*2.6 + fbm(p*.35)*9.))*.10;
   vec3 m = normalize(n + vec3(-mic.x,0.,-mic.y)*.20*exp(-dist/160.) + vec3(0.,0.,rip.y*.6)*exp(-dist/90.));
   // footprints
   vec2 fp = p*vec2(1.1,1.1); vec2 fc = floor(fp); vec2 fo = fract(fp)-.5-(vec2(hash(fc),hash(fc+9.))-.5)*.6; float foot = smoothstep(.22,.08,length(fo*vec2(1.5,.9)))*step(.62,hash(fc+3.))*smoothstep(8.,16.,p.y)*exp(-dist/110.);
   m = normalize(m + vec3(fo.x,0.,fo.y)*foot*1.6);
-  float d = vBed.r; float wet = smoothstep(-.62,-.28, d + (fbm(p*.09)-.5)*.35);
+  float wet = smoothstep(-.62,-.28, d + (fbm(p*.09)-.5)*.35);
   vec3 dry = mix(vec3(.70,.565,.415), vec3(.60,.47,.335), fbm(p*.22));
   dry *= .9 + .16*noise(p*9.)*exp(-dist/70.);
   vec3 alb = mix(dry, vec3(.235,.175,.125), wet); alb *= mix(1., .72, smoothstep(6., 60., p.y));
   float grass = smoothstep(46.,66., p.y + 14.*(fbm(p*.06)-.5))*smoothstep(.40,.62,fbm(p*.32+3.));
   alb = mix(alb, vec3(.19,.20,.115)*(0.6+.8*noise(p*vec2(5.,1.7))), grass*.9);
   float dif = max(dot(m,uSun),0.);
-  vec3 col = alb*(vec3(1.35,.88,.52)*dif*1.35 + vec3(.24,.30,.38)*(.55+.45*m.y));
+  col = alb*(vec3(1.35,.88,.52)*dif*1.35 + vec3(.24,.30,.38)*(.55+.45*m.y));
   vec3 rr = reflect(-view, normalize(mix(m, vec3(0,1,0), .8))); 
   col = mix(col, min(sky(rr),vec3(1.8)), wet*(.03+.75*pow(1.-max(dot(view,vec3(0,1,0)),0.),4.)));
-  col = mix(col, sky(normalize(vec3(-view.x,.012,-view.z))), 1.-exp(-pow(dist/2300.,1.5)));
-  col = tone(col);
+  col = tone(mix(col, day(normalize(vec3(-view.x,.012,-view.z))), 1.-exp(-pow(dist/2300.,1.5))));
+  }
   // glass mode: depth contours on dark sand
   float z = max(d,0.), step_ = .5; float fw = fwidth(d)/step_;
   float iso = abs(fract(d/step_-.5)-.5)/max(fw,1e-4); float major = abs(fract(d/2.-.5)-.5)/max(fwidth(d)/2.,1e-4);
@@ -190,7 +197,6 @@ void main(){
   vec4 fl = texture2D(uFlow, cell(p)); float o = smoothstep(.12,.55,-fl.g)*(d>.3?1.:0.);
   dark = mix(dark, vec3(1.,.17,.09)*(.25+.9*key), o*.62);
   dark *= smoothstep(27.,24.,p.y);
-  if (uGlass > .5 && (abs(p.x) > uSpan.x*.5 - 1. || p.y < -uShore + 95. || p.y > 26.)) discard;
   gl_FragColor = vec4(mix(col, dark, uGlass), 1.);
 }`,
 };

@@ -1,6 +1,6 @@
 // Draws the beach: sky, sand, sea, seabed, current and people.
 import * as THREE from "../vendor/three.js";
-import { N, M, DX, WIDTH, SHORE } from "./beach.js";
+import { N, M, DX, WIDTH, SHORE, random } from "./beach.js";
 import { surfacePass, sea, bed, dome, skirt, water, ribbon } from "./shaders.js";
 
 THREE.ColorManagement.enabled = false; // colours below are already the ones to show
@@ -16,6 +16,20 @@ const half = (() => {
     return e <= 0 ? s : e > 30 ? s | 0x7bff : s | (e << 10) | ((v >>> 13) & 1023);
   };
 })();
+
+/** Random values the shaders blend between, so they don't have to be worked out for every pixel. */
+function speckle() {
+  const n = 256,
+    d = new Uint8Array(n * n * 4),
+    r = random(5);
+  for (let i = 0; i < n * n; i++) d[i * 4] = r() * 256;
+  const t = new THREE.DataTexture(d, n, n);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = t.needsUpdate = true;
+  return t;
+}
 
 function grid(rows, cols, z0, z1, x0, warp) {
   const pos = new Float32Array(rows * cols * 3),
@@ -63,6 +77,7 @@ export class World {
       uLift: { value: 0 },
       uSun: { value: new THREE.Vector3(-0.7, 0.22, -0.68).normalize() },
       uEye: { value: this.camera.position },
+      uNoise: { value: speckle() },
       uSea: { value: null },
       uBed: { value: null },
       uFlow: { value: null },
@@ -136,8 +151,8 @@ export class World {
     // rows bunch up near the beach, columns near the middle
     this.bedMesh = add(
       grid(
-        420,
-        420,
+        240,
+        240,
         (t) => (t < 0.8 ? -SHORE + (t / 0.8) * (SHORE + 24) : 24 + ((t - 0.8) / 0.2) ** 1.4 * 130),
         0,
         700,
@@ -148,8 +163,8 @@ export class World {
     );
     this.sea = add(
       grid(
-        560,
-        480,
+        300,
+        260,
         (t) => (t > 0.3 ? -SHORE + ((t - 0.3) / 0.7) * (SHORE + 22) : -SHORE - ((0.3 - t) / 0.3) ** 3 * 5200),
         0,
         2600,
