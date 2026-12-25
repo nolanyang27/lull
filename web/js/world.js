@@ -188,6 +188,20 @@ export class World {
     });
   }
 
+  /** Lets the sand flow from the shape it has to a new one. */
+  morph(d) {
+    if (!this.bed) return this.setBed(d);
+    this.change = { from: this.bed, to: d, t: 0 };
+  }
+  flowSand(dt) {
+    const c = this.change;
+    if (!c) return;
+    c.t = Math.min(1, c.t + dt / 1.5);
+    const k = c.t * c.t * (3 - 2 * c.t);
+    this.setBed(c.t === 1 ? c.to : c.from.map((v, n) => v + (c.to[n] - v) * k));
+    if (c.t === 1) this.change = null;
+  }
+
   setBed(d) {
     const a = this.bedTex.image.data;
     this.bed = d;
@@ -212,6 +226,7 @@ export class World {
       a[n + 1] = half(foam[c]);
     }
     t.needsUpdate = true;
+    this.before = this.eta || eta;
     this.eta = eta;
     this.pass.uniforms.uA.value = this.frames[0];
     this.pass.uniforms.uB.value = t;
@@ -341,6 +356,15 @@ export class World {
     s.last = s.at.clone();
     s.path.geometry.setDrawRange(0, s.n * 6);
     s.n++;
+  }
+  /** Settles how far the drawn water is from one frame of the simulation to the next. */
+  between(simTime) {
+    const [a, b] = this.times || [0, 1];
+    this.pass.uniforms.uMix.value = b > a ? Math.min(1, Math.max(0, (simTime - a) / (b - a))) : 1;
+  }
+  /** The height of the water in square n, between the last two frames. */
+  level(n) {
+    return this.eta ? this.before[n] + (this.eta[n] - this.before[n]) * this.pass.uniforms.uMix.value : 0;
   }
   /** How high the drawn water is at a point of the scene. */
   height(x, z) {
@@ -514,8 +538,8 @@ export class World {
   }
 
   draw(simTime, dt) {
-    const [a, b] = this.times || [0, 1];
-    this.pass.uniforms.uMix.value = b > a ? Math.min(1, Math.max(0, (simTime - a) / (b - a))) : 1;
+    this.flowSand(dt);
+    this.between(simTime);
     this.u.uTime.value = simTime;
     this.u.uGlass.value = this.glass;
     this.u.uLift.value = this.glass * 5;

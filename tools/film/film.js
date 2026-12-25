@@ -4,41 +4,60 @@ import { N, M, SHORE, makeBeach, makeSea, smooth } from "/web/js/beach.js";
 import { Surf } from "/web/js/model.js";
 import { features, Reader, ROWS, COLS, textbookMap, blend } from "/web/js/read.js";
 import { Ink, Film, scenes as flat, chart, EDGE, SHOWN } from "/web/js/draw.js";
+import { PLACES } from "/web/js/places.js";
 import * as THREE from "/web/vendor/three.js";
 
 const $ = (q) => document.querySelector(q),
   get = async (p, kind) => (await fetch(p))[kind]();
 const words = await get("/tools/film/words.json", "json"),
-  bed = makeBeach(),
   P = N * M;
 $("#store").innerHTML = (await get("/web/index.html", "text")).match(/<body>([\s\S]*)<noscript>/)[1].replace(/id="(stage|sea|ink)"/g, "");
 await import("/web/js/results.js");
 
 const surf = await Surf.load(await get("/web/surf.wasm", "arrayBuffer"));
-surf.bed(bed, true);
-surf.waves(makeSea());
-surf.restore(await get("/web/data/start.bin", "arrayBuffer"), await get("/web/data/start.json", "json"));
-surf.linger(0);
-const bytes = new Uint8Array(await get("/web/data/clip.bin", "arrayBuffer")),
-  clip = { video: Float32Array.from(bytes, (v) => v / 255), frames: 256 };
 const reader = await Reader.load(
   await get("/web/net.wasm", "arrayBuffer"),
   await get("/web/data/net.bin", "arrayBuffer"),
   await get("/web/data/net.json", "json"),
 );
-const feat = features(clip),
-  inside = [],
-  read = { ...reader.run(feat, ROWS, COLS, inside), feat, inside, video: bytes, id: 1 };
 const coarse = (a) => Float32Array.from({ length: ROWS * COLS }, (_, n) => a[((n / COLS) | 0) * 2 * M + (n % COLS) * 4]),
-  field = (f) => surf.read(f, new Float32Array(P));
-read.real = coarse(bed);
-const formula = textbookMap(feat);
+  field = (f) => surf.read(f, new Float32Array(P)),
+  store = $("#store"),
+  part = (a) => a.subarray(EDGE * COLS);
+/** Everything about one beach: its sand, a sea in motion, two minutes of film, and Lull's reading of it. */
+async function visit(id) {
+  const at = `/web/data/${id === "practice" ? "" : id + "/"}`,
+    sand = id === "practice" ? makeBeach() : Float32Array.from(new Int16Array(await get(at + "bed.bin", "arrayBuffer")), (v) => v / 1000),
+    start = await get(at + "start.bin", "arrayBuffer"),
+    info = await get(at + "start.json", "json"),
+    video = new Uint8Array(await get(at + "clip.bin", "arrayBuffer")),
+    feat = features({ video: Float32Array.from(video, (v) => v / 255), frames: 256 }),
+    inside = [],
+    sea = makeSea(PLACES[id].sea),
+    read = { ...reader.run(feat, ROWS, COLS, inside), feat, inside, video, id, real: coarse(sand), fine: sand, period: PLACES[id].sea?.period ?? 10 };
+  return { id, sand, start, info, sea, read };
+}
+const beaches = {};
+for (const id of Object.keys(PLACES)) beaches[id] = await visit(id);
+let here;
+/** Puts the simulation on a beach and draws its two maps. */
+function move(id) {
+  here = beaches[id];
+  surf.bed(here.sand, true);
+  surf.waves(here.sea);
+  surf.restore(here.start, here.info);
+  surf.froth.fill(0);
+  surf.linger(0);
+  const { read } = here;
+  chart(document.querySelector("#m-net"), part(read.depth), part(read.um), SHOWN, COLS);
+  chart(document.querySelector("#m-true"), part(read.real), part(coarse(field("meanu"))), SHOWN, COLS);
+}
+move("practice");
+const { read, sand: bed } = here,
+  { feat, video: bytes } = read,
+  formula = textbookMap(feat);
 read.textbook = document.createElement("canvas");
 chart(read.textbook, formula.subarray(EDGE * COLS), null, SHOWN, COLS);
-const store = $("#store"),
-  part = (a) => a.subarray(EDGE * COLS);
-chart(store.querySelector("#m-net"), part(read.depth), part(read.um), SHOWN, COLS);
-chart(store.querySelector("#m-true"), part(read.real), part(coarse(field("meanu"))), SHOWN, COLS);
 
 const world = new World($("#sea"), makeSea()),
   ink = new Ink($("#ink")),
@@ -58,32 +77,38 @@ const VIEWS = {
   glass: [V(-222, 262, 236), V(-6, -78, -112), 1],
   shore: [V(8, 62, 92), V(4, 0, -52), 0],
 };
-// which picture each part of the video uses, and which step's title and code go beside it
+// which picture each part of the video uses, and what goes beside it
+const real = (await get("/web/data/real.json", "json")).scores,
+  off_ = (place, what) => `${Math.round(real[place][what] * 100)} cm`;
 const PARTS = {
   top: { view: "glass", title: "#lull h2", maps: true, surface: 12, swim: [2, 11.5] },
-  sea: { view: "shore", from: "#sea-step" },
+  places: { view: "glass", heading: "Real seabeds, simulated waves", maps: true, visits: [[7.4, "pipeline"], [12.8, "duck"], [17.2, "sandmotor"]] },
   film: { flat: "film", from: "#film" },
   waves: { flat: "waves", from: "#waves" },
-  timing: { flat: "timing", from: "#timing-step" },
+  stripes: { flat: "stripes", title: "#timing-step h2" },
+  timing: { flat: "timing", title: "#compare-step h2", code: "#compare-step .code" },
   network: { flat: "network", from: "#network" },
-  answer: { view: "glass", title: "#answer h2", maps: true, list: [[0.4, "75 cm", "off, using the formula alone"], [3.2, "41 cm", "with neighbors averaged"], [5.6, "8 cm", "with the network"]] },
-  learn: { extra: "#unseen", title: "#learn h2", list: [[0.4, "2,260", "beaches to learn from"], [5.4, "260", "kept back as a test"], [8.6, "17 cm", "off on average in the test"]] },
-  duck: { extra: ".duck", title: "#proof h2", list: [[9.0, "30 cm", "Lull"], [11.4, "27 cm", "cBathy, the standard method"], [11.6, "56 cm", "a guess with no video"], [13.6, "63 cm", "Lull on a second recording"]] },
-  end: { view: "shore", title: "#limits h2", link: "lull-rips.vercel.app" },
+  learn: { page: "learn", title: "#learn h2", show: ["#replay"] },
+  wall: { page: "wall", title: "#real h2", show: ["#wall"], press: [[0, "[data-side=sand]"], [4.2, "[data-side=read]"], [8.2, "[data-sort=error]"]], list: [[8.4, off_("all", "error"), "average depth error"], [11.2, off_("all", "no_video"), "for a guess with no video"]] },
+  moves: { page: "years", title: "#moves h2", show: ["#sand"], beside: ["#date"], coasts: [[0, "duck", 38], [9.8, "sandmotor", 31]] },
+  duck: { extra: ".duck", title: "#proof h2", list: [[7.8, "30 cm", "Lull"], [9.4, "27 cm", "cBathy, the standard method"], [11.4, "56 cm", "a guess with no video"], [14.8, "63 cm", "Lull, two days later"]] },
+  end: { view: "glass", title: "#lull h2", link: "lull-rips.vercel.app", late: 40 },
 };
 let part_ = null,
   t = 0,
   clock = surf.time - 0.125;
 const borrowed = [];
-function open(name) {
+async function open(name) {
   part_ = PARTS[name];
   part_.name = name;
   t = 0;
   const take = (q, to) => to.append(store.querySelector(q).cloneNode(true));
-  if (part_.from) {
+  if (part_.heading) $("#title").innerHTML = `<h2>${part_.heading}</h2>`;
+  else if (part_.from) {
     take(part_.from + " h2", $("#title"));
     take(part_.from + " .code", $("#code"));
   } else take(part_.title, $("#title"));
+  if (part_.code) take(part_.code, $("#code"));
   const code = $("#code pre");
   if (code) {
     // big enough to read in a small player: no comments, and only the marked line if the rest is long
@@ -96,11 +121,22 @@ function open(name) {
   }
   if (part_.list)
     $("#code").innerHTML = `<dl>${part_.list.map(([, a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join("")}</dl>`;
+  if (part_.visits) $("#code").innerHTML = "<dl></dl>";
+  if (part_.page) {
+    // the page's own section, moved onto the stage
+    for (const q of part_.show) $("#extra").append(store.querySelector(q));
+    for (const q of part_.beside || []) $("#code").append(store.querySelector(q));
+    $("#extra").className = part_.page;
+    await import(`/web/js/${part_.page}.js`);
+    if (part_.coasts) for (const [, id] of [...part_.coasts].reverse()) await sandYears.choose(id);
+    await new Promise((f) => setTimeout(f, 400)); // let it notice that it can be seen
+  }
   if (part_.link) $("#code").innerHTML = `<p class="link">${part_.link}</p>`;
   if (part_.maps || part_.extra) $("#extra").append(store.querySelector(part_.maps ? "#maps" : part_.extra)); // moved, so its canvases keep their pictures
   $("#ink").style.opacity = part_.flat ? 1 : 0;
   $("#sea").style.opacity = part_.view ? 1 : 0;
   world.showGuess(part_.view === "glass");
+  world.setGuess(read);
   world.drop((surf.you = null));
   if (part_.surface) world.grow = 0;
 }
@@ -123,20 +159,56 @@ function sail() {
 }
 const V0 = V(),
   V1 = V();
+/** Moves to another beach while the video runs: new sand and sea at once, and the reading a moment later. */
+function travel() {
+  for (const [at, id] of part_.visits) {
+    if (here.id !== id && t >= at && t < at + 0.05) {
+      move(id);
+      world.setGuess(null);
+      world.setWaves(here.sea);
+      world.morph(here.sand);
+      world.times = null;
+      push();
+      surf.step(1);
+      push();
+      clock = surf.time - 0.125;
+      const row = document.createElement("div");
+      row.dataset.at = at + 1.7;
+      row.style.opacity = 0;
+      row.innerHTML = `<dt>${off(here.read.depth, here.read.real)} cm</dt><dd>off at ${PLACES[id].name}</dd>`;
+      $("#code dl").append(row);
+    }
+    if (here.id === id && !world.guess && t >= at + 1.7) world.setGuess(here.read);
+  }
+  for (const row of $("#code dl").children) row.style.opacity = smooth(+row.dataset.at, +row.dataset.at + 0.4, t);
+}
+let pressed = 0;
 function frame() {
+  tick(1000 / 30);
+  if (part_.visits) travel();
   const f = ((t * 24) | 0) % 256,
     lines = words.filter((w) => w.part === part_.name);
   const line = lines.filter((w) => w.at <= t + 0.001).pop();
   $("#cap").textContent = line ? line.text : "";
   if (part_.flat) {
     ink.film.show(bytes, f);
-    ink.draw(part_.flat, read, 58, 16, f);
+    sail();
+    world.between(clock);
+    ink.draw(part_.flat, read, 58, 16, f, (i, j) => world.level(i * M + j), performance.now());
   }
   part_.list?.forEach(([at], k) => ($("#code dl").children[k].style.opacity = t >= at ? 1 : 0));
   if (part_.maps) {
     $("#extra").style.opacity = part_.surface ? smooth(part_.surface + 1, part_.surface + 2, t) : 1;
-    reel.show(bytes, f);
+    reel.show(here.read.video, f);
     small.drawImage(reel.el, 0, 0);
+  }
+  for (const [at, q] of part_.press || []) if (t >= at && t < at + 1 / 30) store.querySelector(q).click();
+  if (part_.coasts) {
+    const n = part_.coasts.findLastIndex(([at]) => t >= at),
+      [from, id, last] = part_.coasts[n],
+      to = part_.coasts[n + 1]?.[0] ?? 18;
+    if (sandYears.coast.id !== id) sandYears.choose(id);
+    sandYears.set(last * smooth(from + 0.8, to - 1, t));
   }
   if (part_.name === "duck") {
     const s = $("#extra #along");
@@ -146,7 +218,7 @@ function frame() {
   if (part_.view) {
     sail();
     const [p, l, g] = VIEWS[part_.view],
-      q = t + (part_.name === "answer" ? 30 : 0),
+      q = t + (part_.late || 0) + (part_.visits ? 9 : 0),
       swing = g ? Math.sin(q * 0.12) * 60 : t * 1.2;
     world.camera.position.set(p.x + swing, p.y, p.z - (g ? 0 : t * 0.6));
     V1.copy(l);
@@ -169,15 +241,20 @@ const skip = (n) => {
   if (part_.view) {
     world.grow = 1;
     for (let k = 0; k < Math.min(n, 60); k++) world.moveCurrent(1 / 30);
-    for (let k = 0; k < n; k++, t += 1 / 30) sail();
-  } else t += n / 30;
+    for (let k = 0; k < n; k++, t += 1 / 30) {
+      if (part_.visits) travel();
+      world.flowSand(1 / 30);
+      sail();
+    }
+  } else if (part_.page) for (let k = 0; k < n; k++) frame();
+  else t += n / 30;
 };
-const off = (g) => {
+const off = (g, real = read.real) => {
   let sum = 0,
     count = 0;
   for (let n = 16 * COLS; n < (ROWS - 1) * COLS; n++)
-    if (read.real[n] >= 0.3 && g[n] === g[n]) {
-      sum += Math.abs(g[n] - read.real[n]);
+    if (real[n] >= 0.3 && g[n] === g[n]) {
+      sum += Math.abs(g[n] - real[n]);
       count++;
     }
   return Math.round((100 * sum) / count);

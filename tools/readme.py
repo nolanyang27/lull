@@ -1,12 +1,23 @@
-"""python3 tools/readme.py  -  write the scores in web/data/results.json into README.md."""
+"""python3 tools/readme.py  -  write the scores in web/data into README.md."""
 import json, re
 
 r = json.load(open("web/data/results.json"))
 s, d = r["sim"], r["duck"]["score"]
+q = json.load(open("web/data/real.json"))["scores"]
+y = json.load(open("web/data/years.json"))["duck"]
+age = next(a for a in y["ages"] if a["days"] == [60, 100])
 cm = lambda v: f"{v * 100:.0f} cm"
 text = f"""**On {s['beaches']} simulated beaches kept out of training** ({s['clips']} clips), the average depth error is {cm(s['mae'])}. Guessing from the distance to the waterline, with no video, gives {cm(s['no video'])}. Of the {s['rips']} clips with a rip (0.3 m/s or more over 25 by 30 m), {s['found']:.0%} were flagged, and so were {s['false']:.0%} of the {s['calms']} clips with almost no outward current. {s['clips'] - s['rips'] - s['calms']} clips fell in between and are left out of those two numbers. Half of the rips were placed within {s['median_miss']:.0f} m of the strongest outflow, and {s['within30']:.0%} within 30 m. The current is rougher than the depth: its error is {s['current_rmse']:.2f} m/s where a typical current is {s['current_spread']:.2f} m/s (both root mean squares).
 
-**On the real beach at Duck, 16 November 2015** ({d['points']:,} grid points, compared with a survey from the same day; Lull reads the video in clips of about four minutes, each one straight and mirrored, and averages them):
+**On {q['all']['seabeds']} pieces of real seabed under simulated waves**, the average depth error is {cm(q['all']['error'])}, and {cm(q['all']['no_video'])} for a guess with no video. They come from {q['all']['surveys']} published surveys of three coasts. Each piece was turned to face the sea, cut to 400 by 440 m, capped at 7.2 m deep, blended at the sides because the model repeats, and filmed under one random sea. None were used in training. Neighbouring pieces and dates look alike, so this is a wide test and not {q['all']['seabeds']} independent beaches.
+
+| Coast | Surveys | Pieces | Lull | No video | Lull, to 4 m deep |
+|---|---|---|---|---|---|
+| Duck, North Carolina | {q['duck']['surveys']} | {q['duck']['seabeds']} | {cm(q['duck']['error'])} | {cm(q['duck']['no_video'])} | {cm(q['duck']['error_to_4m'])} |
+| Sand Motor, the Netherlands (50 m grid) | {q['sandmotor']['surveys']} | {q['sandmotor']['seabeds']} | {cm(q['sandmotor']['error'])} | {cm(q['sandmotor']['no_video'])} | {cm(q['sandmotor']['error_to_4m'])} |
+| Banzai Pipeline, Hawaii | {q['pipeline']['surveys']} | {q['pipeline']['seabeds']} | {cm(q['pipeline']['error'])} | {cm(q['pipeline']['no_video'])} | {cm(q['pipeline']['error_to_4m'])} |
+
+**On real video from Duck, 16 November 2015** ({d['points']:,} grid points, compared with a survey from the same day; Lull reads the video in clips of about four minutes, each one straight and mirrored, and averages them):
 
 | Average error | All depths | 0.5 to 2 m | 2 to 4 m | 4 to 7 m |
 |---|---|---|---|---|
@@ -18,7 +29,9 @@ cBathy is better overall. Lull is closer in the shallowest water, though that co
 
 This was not a blind test. Early versions did badly at Duck, and comparing its video with the simulated ones showed why: our waves came from too few directions, our cameras were too clean, and a 17-minute recording is smoother than the 2 to 4 minute clips used in training. All three were changed. The network was never trained on Duck.
 
-The toolbox has a second recording, from 18 November. Lull does worse on it: {cm(d['two days later']['mae'])}, mostly by reading the deeper water as too shallow. That is worse than the {cm(d['two days later, no video']['mae'])} from a guess with no video. The only survey to compare with was two days old by then, so some of that may be sand that moved."""
+The toolbox has a second recording, from 18 November. Lull does worse on it: {cm(d['two days later']['mae'])}, mostly by reading the deeper water as too shallow. That is worse than the {cm(d['two days later, no video']['mae'])} from a guess with no video. The only survey to compare with was two days old by then, so some of that may be sand that moved.
+
+For scale: Duck was surveyed {len(y['days'])} times from May 2015 to April 2019. On the ground used in the video test, two surveys made 60 to 100 days apart differ by {cm(age['off'])} on average ({age['pairs']} pairs), and {y['moved_over_2m']:.0%} of the surf zone rose or fell by more than two metres over the four years (`sim/years.py`)."""
 t = open("README.md").read()
 t = re.sub(r"## Results\n.*?\n## What it cannot do", lambda m: f"## Results\n\n{text}\n\n## What it cannot do", t, flags=re.S)
 open("README.md", "w").write(t)

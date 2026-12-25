@@ -8,4 +8,16 @@
 <div id="left"><div id="title"></div><div id="code"></div><p id="cap"></p></div>
 <div id="stage"><canvas id="sea"></canvas><canvas id="ink"></canvas><div id="extra"></div></div>
 <div id="store" hidden></div>
+<script>
+// Time stands still between frames, so the page's own animations can be filmed at any speed.
+let now = 0, waiting = [];
+performance.now = () => now;
+window.requestAnimationFrame = (f) => waiting.push(f);
+window.tick = (ms) => {
+  now += ms;
+  const due = waiting;
+  waiting = [];
+  for (const f of due) f(now);
+};
+</script>
 <script type="module" src="/tools/film/film.js"></script>

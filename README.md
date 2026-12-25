@@ -13,9 +13,9 @@ The page opens with one question, where would you swim? Click the water and the 
 3. **Waves.** A Fourier transform splits each pixel's flicker into ten groups of waves (`features`).
 4. **Timing.** Waves slow down in shallow water. Comparing neighbouring pixels gives the delay, the delay gives the speed, and the speed gives a rough depth (`textbook`).
 5. **Network.** On the page's beach that formula alone is off by about 75 cm, or 41 cm if each pixel's timing is averaged with its neighbours'. A small U-Net weighs all the timings together and gets to 8 or 9 cm (`Reader`).
-6. **Answer.** The seabed and the rips it read are drawn over the real sand. Move the gap in the sandbar and it starts again.
+6. **Answer.** The seabed and the rips it read are drawn over the true sand. Move the gap in the sandbar, or switch to the real seabed off Duck, the Dutch Sand Motor or Hawaii's Banzai Pipeline, and it starts again.
 
-This matters because a gap in a sandbar can feed a rip current, and nobody on the beach can see the gap. The network was trained only on simulated beaches. We then tested it on tower video of a real beach that had been surveyed on the same day.
+This matters because a gap in a sandbar can feed a rip current, and nobody on the beach can see the gap. The network was trained only on simulated beaches. We then tried it on 294 pieces of real, surveyed seabed with simulated waves over them, and on tower video of a real beach that had been surveyed on the same day. The rest of the page shows the network learning, all 294 maps, and four years of real sand moving in 3D.
 
 Everything runs in the browser. There is no server and no build step.
 
@@ -42,7 +42,15 @@ npm test           # wave physics, and the page's network against PyTorch (about
 
 **On 260 simulated beaches kept out of training** (780 clips), the average depth error is 17 cm. Guessing from the distance to the waterline, with no video, gives 74 cm. Of the 330 clips with a rip (0.3 m/s or more over 25 by 30 m), 98% were flagged, and so were 5% of the 237 clips with almost no outward current. 213 clips fell in between and are left out of those two numbers. Half of the rips were placed within 14 m of the strongest outflow, and 62% within 30 m. The current is rougher than the depth: its error is 0.06 m/s where a typical current is 0.09 m/s (both root mean squares).
 
-**On the real beach at Duck, 16 November 2015** (1,416 grid points, compared with a survey from the same day; Lull reads the video in clips of about four minutes, each one straight and mirrored, and averages them):
+**On 294 pieces of real seabed under simulated waves**, the average depth error is 26 cm, and 72 cm for a guess with no video. They come from 71 published surveys of three coasts. Each piece was turned to face the sea, cut to 400 by 440 m, capped at 7.2 m deep, blended at the sides because the model repeats, and filmed under one random sea. None were used in training. Neighbouring pieces and dates look alike, so this is a wide test and not 294 independent beaches.
+
+| Coast | Surveys | Pieces | Lull | No video | Lull, to 4 m deep |
+|---|---|---|---|---|---|
+| Duck, North Carolina | 38 | 67 | 21 cm | 56 cm | 16 cm |
+| Sand Motor, the Netherlands (50 m grid) | 32 | 221 | 27 cm | 72 cm | 16 cm |
+| Banzai Pipeline, Hawaii | 1 | 6 | 72 cm | 235 cm | 19 cm |
+
+**On real video from Duck, 16 November 2015** (1,416 grid points, compared with a survey from the same day; Lull reads the video in clips of about four minutes, each one straight and mirrored, and averages them):
 
 | Average error | All depths | 0.5 to 2 m | 2 to 4 m | 4 to 7 m |
 |---|---|---|---|---|
@@ -56,10 +64,13 @@ This was not a blind test. Early versions did badly at Duck, and comparing its v
 
 The toolbox has a second recording, from 18 November. Lull does worse on it: 63 cm, mostly by reading the deeper water as too shallow. That is worse than the 57 cm from a guess with no video. The only survey to compare with was two days old by then, so some of that may be sand that moved.
 
+For scale: Duck was surveyed 39 times from May 2015 to April 2019. On the ground used in the video test, two surveys made 60 to 100 days apart differ by 36 cm on average (43 pairs), and 80% of the surf zone rose or fell by more than two metres over the four years (`sim/years.py`).
+
 ## What it cannot do
 
 - It cannot tell you that a beach is safe. It is a teaching tool and an experiment.
 - The real test is one beach on one calm day with no visible rip. It checks the seabed. The current estimate has only been checked against simulations.
+- The Sand Motor surveys come on a 50 m grid, so small bars and gaps there are smoothed away.
 - The wave model ignores wind, tides that change during a run, and sand that moves.
 
 ## Train it again
@@ -69,10 +80,22 @@ python3 sim/generate.py SIMS 1 20            # 20 beaches into SIMS/00001.npz; r
 python3 sim/train.py SIMS net.pt 40000
 CBATHY=/path/to/cBathy-Toolbox python3 sim/test_duck.py net.pt
 cd sim && python3 results.py ../net.pt SIMS && python3 export.py ../net.pt
-cd .. && node tools/start.mjs && python3 tools/readme.py
+cd .. && node tools/start.mjs && node tools/numbers.mjs && python3 tools/readme.py
 ```
 
-You need NumPy, SciPy, PyTorch, h5py and a C compiler. The Duck data comes from the [cBathy Toolbox](https://github.com/Coastal-Imaging-Research-Network/cBathy-Toolbox) and is not copied here, apart from the small maps and the photo in `web/data`. `build.sh` rebuilds the WebAssembly, `tools/quote.mjs` copies the code shown on the page out of the source files, `sim/unseen.py` writes the twelve test beaches, and `tools/film` makes the video.
+The real seabeds need a folder `SURVEYS` with `cbathy` (the [cBathy Toolbox](https://github.com/Coastal-Imaging-Research-Network/cBathy-Toolbox)), `aeolis-models` ([openearth/aeolis-models](https://github.com/openearth/aeolis-models)) and `pipe` ([Alerovere/XBeach_BanzaiPipeline](https://github.com/Alerovere/XBeach_BanzaiPipeline)):
+
+```
+cd sim
+python3 test_real.py SURVEYS real.npz                   # waves and a film for each piece, about 14 s a piece
+python3 real_score.py ../net.pt SIMS SURVEYS real.npz   # the scores, into web/data/real.json
+python3 atlas.py SIMS real_each.npz                     # the walls of small maps
+python3 years.py SURVEYS                                # how the sand moved between surveys
+python3 places.py SURVEYS                               # the three beaches you can visit
+python3 learning.py SIMS learn.npz real.npz 58 216 293  # the replay of the network learning
+```
+
+You need NumPy, SciPy, PyTorch, h5py and a C compiler. The Duck data comes from the [cBathy Toolbox](https://github.com/Coastal-Imaging-Research-Network/cBathy-Toolbox) and is not copied here, apart from the small maps and the photo in `web/data`. `build.sh` rebuilds the WebAssembly, `tools/quote.mjs` copies the code shown on the page out of the source files, and `tools/film` makes the video.
 
 ## Sources
 
@@ -80,10 +103,11 @@ You need NumPy, SciPy, PyTorch, h5py and a C compiler. The Duck data comes from 
 - Kennedy, A. B. et al. (2000). Boussinesq modeling of wave transformation, breaking, and runup, I: 1D. *Journal of Waterway, Port, Coastal, and Ocean Engineering* 126.
 - Audusse, E. et al. (2004). A fast and stable well-balanced scheme with hydrostatic reconstruction for shallow water flows. *SIAM Journal on Scientific Computing* 25.
 - Holman, R., Plant, N. and Holland, T. (2013). cBathy: A robust algorithm for estimating nearshore bathymetry. *JGR Oceans* 118.
+- Hoonhout, B. and de Vries, S. (2016). A process-based model for aeolian sediment transport and spatiotemporal varying sediment availability. *JGR Earth Surface* 121. Source of the AeoLiS models.
 - Pitman, S. J. et al. (2021). *Natural Hazards and Earth System Sciences* 21. 22% of 132 beachgoers could find the rip.
 - Brannstrom, C. et al. (2014). *Natural Hazards*. 13% of 392 beachgoers in Texas.
 - Brewster, B. C. et al. (2019). *Natural Hazards and Earth System Sciences* 19. US rip current deaths.
 
 ## Credits
 
-Built for GenHacks 2026 by Nolan Yang, with Claude Code writing most of the code. The video, survey and cBathy output are from the CIRN cBathy Toolbox (GPL-3.0), collected at the US Army Corps of Engineers Field Research Facility in Duck, North Carolina; the files derived from them in `web/data` (`duck.jpg`, `results.json`) stay under that licence. Everything else is MIT. The page uses [three.js](https://threejs.org) (MIT) and [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) (OFL).
+Built for GenHacks 2026 by Nolan Yang, with Claude Code writing most of the code. The video, survey and cBathy output are from the CIRN cBathy Toolbox (GPL-3.0), collected at the US Army Corps of Engineers Field Research Facility in Duck, North Carolina; the files derived from them in `web/data` (`duck.jpg`, `duck/`, `duck-years.bin`, `results.json`) stay under that licence. The Sand Motor maps come from [aeolis-models](https://github.com/openearth/aeolis-models) (GPL-2.0), after surveys by [De Zeeuw, De Schipper and De Vries](https://data.4tu.nl/datasets/6d825c3a-3b05-42db-8375-12f802904ae5). The Banzai Pipeline seabed comes from [Alessio Rovere's XBeach model](https://github.com/Alerovere/XBeach_BanzaiPipeline) (GPL-3.0), made from [University of Hawaii data](http://www.soest.hawaii.edu/hmrg/multibeam/bathymetry.php). Files derived from those two (`sandmotor*`, `pipeline*`, and the parts of `real*` and `learning.bin` that show them) stay under their licences. Everything else is MIT. The page uses [three.js](https://threejs.org) (MIT) and [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) (OFL).

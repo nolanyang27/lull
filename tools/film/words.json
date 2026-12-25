@@ -11,107 +11,97 @@
  },
  {
   "part": "top",
-  "at": 11.0,
-  "text": "It’s a gap in the sandbar, and you can’t see it from the beach. One estimate puts rip deaths in the US at more than 100 a year."
+  "at": 11.4,
+  "text": "Under you is a gap in the sandbar that nobody on the beach can see. One estimate puts rip current deaths in the US at more than 100 a year."
  },
  {
-  "part": "top",
-  "at": 20.6,
-  "text": "Lull finds the gap by watching the waves. The yellow net is its guess. The sand underneath is the real thing."
- },
- {
-  "part": "sea",
+  "part": "places",
   "at": 0.4,
-  "text": "First we need a beach where we know the answer, so the code makes one. Nothing in it mentions a rip, but one forms at the gap."
+  "text": "Lull finds the gap by watching the waves. The yellow net is its reading. The sand underneath is the truth."
+ },
+ {
+  "part": "places",
+  "at": 8.0,
+  "text": "It works over real seabeds too. This is Banzai Pipeline, from surveys, with simulated waves."
+ },
+ {
+  "part": "places",
+  "at": 13.2,
+  "text": "Duck, in North Carolina."
+ },
+ {
+  "part": "places",
+  "at": 17.6,
+  "text": "And the Sand Motor, in the Netherlands."
  },
  {
   "part": "film",
   "at": 0.4,
-  "text": "Then a pretend camera films it: forty pixels across, in black and white."
- },
- {
-  "part": "film",
-  "at": 6.6,
-  "text": "From here on, this tiny video is all Lull gets. The depth isn’t in it."
+  "text": "Here’s how. A camera films the waves: forty pixels across, and no depth in it anywhere."
  },
  {
   "part": "waves",
   "at": 0.4,
-  "text": "Take one pixel. It flickers as the waves go by."
+  "text": "Each pixel flickers as waves go by. A Fourier transform sorts the flicker into ten groups, from long swell to short chop."
  },
  {
-  "part": "waves",
-  "at": 5.0,
-  "text": "A Fourier transform sorts that flicker into ten groups, from long swell to short chop."
+  "part": "stripes",
+  "at": 0.4,
+  "text": "Now the trick. Stack one column of pixels over time, and every stripe is a wave. In shallow water the wave slows down, and its stripe bends."
  },
  {
   "part": "timing",
   "at": 0.4,
-  "text": "Here’s the trick. Waves slow down in shallow water."
- },
- {
-  "part": "timing",
-  "at": 5.0,
-  "text": "The next pixel in sees the same wave 0.8 seconds later. The delay gives the speed, and the speed gives the depth."
- },
- {
-  "part": "timing",
-  "at": 14.2,
-  "text": "Do that everywhere and you get the map on the right. It’s off by 75 centimeters. Averaging each pixel with its neighbors gets that to 41."
+  "text": "Speed gives you depth. But one pixel at a time, that’s off by 75 centimeters on average, or 41 with the neighbors averaged in."
  },
  {
   "part": "network",
   "at": 0.4,
-  "text": "So a neural network looks at every pixel’s timing together. 52 maps go in."
- },
- {
-  "part": "network",
-  "at": 7.4,
-  "text": "It weighs them at three sizes. Four maps come out: depth, two directions of current, and how unsure it is."
- },
- {
-  "part": "answer",
-  "at": 0.4,
-  "text": "On this beach, that brings the error down to 8 centimeters."
- },
- {
-  "part": "answer",
-  "at": 6.4,
-  "text": "And it found the main rip, though it can miss smaller ones."
+  "text": "So a neural network weighs all the timings together. 52 maps go in. Depth, current and doubt come out. Here it’s off by 8 centimeters."
  },
  {
   "part": "learn",
   "at": 0.4,
-  "text": "It learned on 2,260 beaches that don’t exist."
+  "text": "It learned on 2,260 beaches that don’t exist. Watch it practice, tested on three real seabeds it never trained on."
  },
  {
-  "part": "learn",
-  "at": 5.4,
-  "text": "We kept 260 more away from it as a test. On those, its depth is off by 17 centimeters on average."
+  "part": "wall",
+  "at": 0.4,
+  "text": "Then we gave it 294 pieces of real seabed from 71 published surveys, under simulated waves."
+ },
+ {
+  "part": "wall",
+  "at": 8.2,
+  "text": "It was off by 26 centimeters on average. A guess with no video is off by 72."
+ },
+ {
+  "part": "moves",
+  "at": 0.4,
+  "text": "Why keep looking? Because sand moves. At Duck, 80% of the surf zone rose or fell by more than two meters in four years."
+ },
+ {
+  "part": "moves",
+  "at": 10.4,
+  "text": "This hook of sand, built by the Dutch, lost 297 meters off its tip in four."
  },
  {
   "part": "duck",
   "at": 0.4,
-  "text": "Then a real one: Duck, North Carolina. The Army Corps measured the seabed there the same day the waves were filmed."
+  "text": "Last, real video. Cameras at Duck filmed the waves on the day the Army Corps measured the seabed."
  },
  {
   "part": "duck",
-  "at": 9.0,
-  "text": "Lull was off by 30 centimeters. The standard method gets 27."
+  "at": 7.6,
+  "text": "Lull was off by 30 centimeters. The standard method gets 27, and a guess with no video 56."
  },
  {
   "part": "duck",
-  "at": 13.4,
-  "text": "On a second recording it was off by 63. A guess with no video does better."
- },
- {
-  "part": "duck",
-  "at": 18.8,
-  "text": "It isn’t a blind test either. Early scores here helped us fix the pretend cameras."
+  "at": 14.6,
+  "text": "On a recording from two days after the survey, Lull did worse: 63."
  },
  {
   "part": "end",
   "at": 0.4,
-  "text": "It can’t tell you a beach is safe, and it hasn’t read a real rip yet. That’s the next test."
+  "text": "A camera and some physics can read sand that nobody on the beach can see. Next, we want to test it on a real rip."
  }
 ]

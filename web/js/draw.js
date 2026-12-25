@@ -1,5 +1,5 @@
 // The flat drawings on the stage: the film, one pixel's waves, two pixels compared, the network.
-import { clamp, smooth } from "./beach.js";
+import { N, M, DX, SHORE, clamp, smooth, wavenumber } from "./beach.js";
 import { ROWS, COLS, BANDS, FIRST, SEG, period, textbook } from "./read.js";
 
 export const EDGE = 14; // rows where the simulation feeds waves in; left out of pictures and scores
@@ -208,6 +208,135 @@ export const scenes = {
       c.fill();
     },
   },
+  // One column of the film against time. Each stripe is a wave, and it bends where the wave slows down.
+  stripes: {
+    column: 1,
+    layout: (w, h) => scenes.waves.layout(w, h),
+    prepare(r, n) {
+      const j = n % COLS,
+        el = sheet(SHOWN, SEG),
+        c = el.getContext("2d"),
+        img = c.createImageData(SHOWN, SEG);
+      const mean = new Float32Array(SHOWN),
+        at = (t, i) => r.video[(t * ROWS + i + EDGE) * COLS + j];
+      for (let t = 0; t < SEG; t++) for (let i = 0; i < SHOWN; i++) mean[i] += at(t, i) / SEG;
+      for (let t = 0, k = 0; t < SEG; t++)
+        for (let i = 0; i < SHOWN; i++, k += 4) {
+          const v = clamp(0.42 + (at(t, i) - mean[i]) / 62) ** 1.15;
+          img.data.set([18 + v * 228, 40 + v * 201, 48 + v * 184, 255], k);
+        }
+      c.putImageData(img, 0, 0);
+      // how long a wave should take to get to each pixel, from the real depth under it
+      const w = (2 * Math.PI) / r.period,
+        speed = [],
+        late = [0];
+      for (let i = 0; i < SHOWN; i++) {
+        const d = Math.max(0.25, r.real[(i + EDGE) * COLS + j]);
+        speed.push(w / wavenumber(w, d));
+        late.push(late[i] + 10 / speed[i]); // half-second frames, 5 m pixels
+      }
+      let last = SHOWN - 1;
+      while (last > 0 && r.real[(last + EDGE) * COLS + j] < 0.4) last--;
+      // of every moment it could have set off, the one that follows a bright crest best
+      let start = 0,
+        most = -Infinity;
+      for (let t = 0; t + late[last] < SEG - 1; t++) {
+        let sum = 0;
+        for (let i = 0; i < last; i++) sum += at(Math.round(t + late[i]), i) - mean[i];
+        if (sum > most) [start, most] = [t, sum];
+      }
+      return { el, speed, late, last, start, j, sand: r.fine };
+    },
+    still(c, g, d) {
+      const { trace: t, right: b, w } = g;
+      type(c, g.text);
+      c.imageSmoothingEnabled = true;
+      c.drawImage(d.el, b.x, b.y, b.w, b.h);
+      words(c, w < 560 ? "128 seconds of that column" : "That column of pixels, for 128 seconds", b.x, b.y + b.h + g.text + 8, INK);
+      const X = (i) => b.x + ((i + 0.5) / SHOWN) * b.w,
+        Y = (f) => b.y + (f / SEG) * b.h;
+      c.beginPath();
+      for (let i = 0; i <= d.last; i++) c.lineTo(X(i), Y(d.start + d.late[i]));
+      c.strokeStyle = "rgb(255 201 60 / .85)";
+      c.lineWidth = 2.5;
+      c.lineJoin = "round";
+      c.stroke();
+      const y = t.y + t.h + g.text + 10;
+      words(c, "The yellow line", t.x, y, YELLOW);
+      words(c, w < 560 ? " is physics, from the real depth" : " is how a wave should cross this sand, by physics", t.x + c.measureText("The yellow line").width, y);
+    },
+    move(c, g, d, f, live) {
+      const { right: b, trace: t, film } = g;
+      if (film) {
+        c.strokeStyle = INK;
+        c.lineWidth = 2;
+        c.strokeRect(film.x + (d.j / COLS) * film.w - 1.5, film.y, film.w / COLS + 3, film.h);
+      }
+      c.fillStyle = LINE;
+      c.fillRect(b.x, b.y + (f / SEG) * b.h, b.w, 1.5);
+      const gone = f - d.start;
+      let i = 0;
+      while (i < d.last && d.late[i + 1] < gone) i++;
+      const on = gone >= 0 && i < d.last;
+      // the same strip cut open: the sand, and the simulated water moving over it now
+      const top = t.y + 18,
+        tall = t.h - 18,
+        X = (m) => t.x + ((m - EDGE * 5) / (SHOWN * 5)) * t.w,
+        Y = (up) => top + tall * (0.2 - up * 0.105),
+        col = d.j * 4;
+      const line = (f, back) => {
+        for (let q = EDGE * 2; q < N; q++) {
+          const n = back ? N - 1 - q + EDGE * 2 : q;
+          c.lineTo(X(n * DX), Y(f(n)));
+        }
+      };
+      const sand = (n) => -d.sand[n * M + col],
+        sea = (n) => Math.max(sand(n), (live ? live(n, col) : 0) * 1.6);
+      c.save();
+      c.beginPath();
+      c.rect(t.x, t.y - 4, t.w, t.h + 4);
+      c.clip();
+      c.beginPath();
+      line(sea);
+      line(sand, true);
+      c.closePath();
+      const blue = c.createLinearGradient(0, Y(1), 0, Y(-7));
+      blue.addColorStop(0, "#5fb0b8");
+      blue.addColorStop(0.25, "#256d78");
+      blue.addColorStop(1, "#0b2a36");
+      c.fillStyle = blue;
+      c.fill();
+      c.beginPath();
+      line(sea);
+      c.strokeStyle = "#dff3f2";
+      c.lineWidth = 2;
+      c.stroke();
+      c.beginPath();
+      line(sand);
+      c.lineTo(X(N * DX), t.y + t.h + 9);
+      c.lineTo(t.x, t.y + t.h + 9);
+      c.closePath();
+      c.fillStyle = "#b98a58";
+      c.fill();
+      c.restore();
+      type(c, g.text * 0.92);
+      const far = Math.min(d.last - 4, 14),
+        near = Math.max(far + 8, Math.min(d.last - 3, d.speed.indexOf(Math.min(...d.speed.slice(20, d.last)))));
+      for (const [k, side] of [
+        [far, "center"],
+        [near, "center"],
+      ])
+        words(c, `${d.speed[k].toFixed(1)} m a second`, X((k + EDGE) * 5), t.y + 6, k === near ? YELLOW : INK, side);
+      if (!on) return;
+      const u = i + clamp((gone - d.late[i]) / (d.late[i + 1] - d.late[i]));
+      for (const [x, y] of [[b.x + ((u + 0.5) / SHOWN) * b.w, b.y + (f / SEG) * b.h]]) {
+        c.beginPath();
+        c.arc(x, y, 6, 0, 7);
+        c.fillStyle = YELLOW;
+        c.fill();
+      }
+    },
+  },
   timing: {
     pixels: 2,
     layout: (w, h) => scenes.waves.layout(w, h),
@@ -307,47 +436,65 @@ export const scenes = {
       chart(flow, r.depth.subarray(EDGE * COLS), r.um.subarray(EDGE * COLS), SHOWN, COLS);
       return (r.tiles = { ins, levels, outs: [depth, flow, tile(r.vm, ROWS, COLS, EDGE), tile(r.spread, ROWS, COLS, EDGE)] });
     },
-    still(c, g, d) {
+    /** The 52 maps leave the film and take their places, then the signal runs through to the answer. */
+    still(c, g, d, t = 1, from) {
       const { w, h, pad, top, text } = g,
         room = h - top - (h > 520 ? 60 : 24),
         cell = Math.min((w * 0.27) / 5, room / 11.6),
-        gap = cell * 0.12;
+        gap = cell * 0.12,
+        part = (a, b) => smooth(a, b, t);
       type(c, text);
-      // 52 maps in
       const x0 = pad,
         tall = cell * 11,
         y0 = top + text + 12 + (room - text - 12 - tall) / 2;
-      d.ins.forEach((el, k) =>
-        picture(c, el, x0 + (k % 5) * cell, y0 + ((k / 5) | 0) * cell, cell - gap, cell - gap),
-      );
-      words(c, "52 maps in", x0, y0 - 10, INK);
-      // down to a coarse view and back up
       const xs = [0.375, 0.465, 0.555, 0.645, 0.735].map((f) => f * w),
         size = w * 0.07,
         drop = [0, 1, 2, 1, 0].map((k) => k * room * 0.085),
         y1 = y0 + (tall - size * 4.4 - drop[2]) / 2;
-      c.strokeStyle = LINE;
-      c.lineWidth = 1.5;
-      const link = (ax, ay, bx, by) => {
+      const links = [];
+      const link = (ax, ay, bx, by, a, b) => {
+        links.push([ax, ay, bx, by]);
+        c.globalAlpha = part(a, b);
+        c.strokeStyle = LINE;
+        c.lineWidth = 1.5;
         c.beginPath();
         c.moveTo(ax, ay);
         c.bezierCurveTo((ax + bx) / 2, ay, (ax + bx) / 2, by, bx, by);
         c.stroke();
+        c.globalAlpha = 1;
       };
       const mid = (k) => y1 + drop[k] + size * 2.15;
-      for (let k = -3; k < 4; k++) link(x0 + cell * 5, y0 + tall * (0.5 + k * 0.12), xs[0] - 4, mid(0) + k * size * 0.3);
-      for (let k = 0; k < 4; k++) link(xs[k] + size, mid(k), xs[k + 1], mid(k + 1));
-      d.levels.forEach((col, k) =>
-        col.forEach((el, m) => picture(c, el, xs[k], y1 + drop[k] + m * size * 1.1, size, size)),
-      );
-      words(c, "659,372 weights", (xs[0] + xs[4] + size) / 2, y0 - 10, INK, "center");
-      // four maps out
+      for (let k = -3; k < 4; k++)
+        link(x0 + cell * 5, y0 + tall * (0.5 + k * 0.12), xs[0] - 4, mid(0) + k * size * 0.3, 0.42, 0.55);
+      for (let k = 0; k < 4; k++) link(xs[k] + size, mid(k), xs[k + 1], mid(k + 1), 0.5 + k * 0.08, 0.6 + k * 0.08);
       const out = Math.min(w * 0.15, (tall - 3 * (text + 14)) / 4),
         x2 = w - pad - out,
         rise = (tall + 4) / 4;
+      for (let k = 0; k < 4; k++) link(xs[4] + size, mid(4), x2 - 4, y0 + k * rise + out / 2, 0.82, 0.92);
+      g.links = links;
+      d.ins.forEach((el, k) => {
+        const q = part((k / 52) * 0.25, (k / 52) * 0.25 + 0.28),
+          x = x0 + (k % 5) * cell,
+          y = y0 + ((k / 5) | 0) * cell,
+          z = cell - gap;
+        if (!q) return;
+        if (q === 1 || !from) return picture(c, el, x, y, z, z);
+        const s = from.w * 0.3 * (1 - q) + z * q;
+        c.globalAlpha = Math.min(1, q * 2);
+        picture(c, el, (from.x + from.w * 0.35) * (1 - q) + x * q, (from.y + from.h * 0.35) * (1 - q) + y * q, s, s);
+        c.globalAlpha = 1;
+      });
+      c.globalAlpha = part(0.2, 0.5);
+      words(c, "52 maps in", x0, y0 - 10, INK);
+      d.levels.forEach((col, k) => {
+        c.globalAlpha = part(0.48 + k * 0.08, 0.6 + k * 0.08);
+        col.forEach((el, m) => picture(c, el, xs[k], y1 + drop[k] + m * size * 1.1, size, size));
+      });
+      c.globalAlpha = part(0.5, 0.7);
+      words(c, "659,372 weights", (xs[0] + xs[4] + size) / 2, y0 - 10, INK, "center");
       ["Depth", "Current", "Sideways", "Doubt"].forEach((name, k) => {
         const y = y0 + k * rise;
-        link(xs[4] + size, mid(4), x2 - 4, y + out / 2);
+        c.globalAlpha = part(0.84 + k * 0.03, 0.91 + k * 0.03);
         c.imageSmoothingEnabled = true;
         c.drawImage(d.outs[k], x2, y, out, out);
         c.fillStyle = TANK; // so the name can be read where a line crosses it
@@ -355,8 +502,29 @@ export const scenes = {
         words(c, name, x2 + out, y + out + text + 1, k < 2 ? INK : SOFT, "right");
       });
       words(c, "4 out", x2 + out, y0 - 10, INK, "right");
+      c.globalAlpha = 1;
     },
-    move() {},
+    /** Sparks that show which way the numbers flow. */
+    move(c, g, d, f, live, now) {
+      if (!now) return;
+      c.fillStyle = YELLOW;
+      g.links.forEach(([ax, ay, bx, by], k) => {
+        const stage = k < 7 ? 0 : k < 11 ? k - 6 : 5,
+          q = ((now / 2600) % 1) * 7 - stage;
+        if (q < 0 || q > 1) return;
+        const p = 1 - q,
+          m = (ax + bx) / 2;
+        c.beginPath();
+        c.arc(
+          p ** 3 * ax + 3 * p * p * q * m + 3 * p * q * q * m + q ** 3 * bx,
+          p ** 3 * ay + 3 * p * p * q * ay + 3 * p * q * q * by + q ** 3 * by,
+          3.2,
+          0,
+          7,
+        );
+        c.fill();
+      });
+    },
   },
 };
 
@@ -377,11 +545,19 @@ export class Ink {
     }
     this.key = "";
   }
-  /** Draws scene `name` for reading r, with pixel (i, j) picked, at film frame f. */
-  draw(name, r, i, j, f) {
+  /**
+   * Draws scene `name` for reading r, with pixel (i, j) picked, at film frame f. `live(row, column)` is the
+   * height of the water at this moment, and `now` a clock in milliseconds, or 0 to hold everything still.
+   */
+  draw(name, r, i, j, f, live, now) {
     const s = scenes[name],
-      key = `${name} ${s.pixels ? i * COLS + j : ""} ${r.id}`;
+      key = `${name} ${s.pixels ? i * COLS + j : s.column ? j : ""} ${r.id}`;
     if (key !== this.key) {
+      if (name !== this.name || !this.key) {
+        this.from = now && this.name && this.name !== name ? this.box : null;
+        this.born = now;
+        this.name = name;
+      }
       this.key = key;
       this.g = s.layout(this.w, this.h);
       this.data = s.prepare?.(r, i * COLS + j);
@@ -389,19 +565,42 @@ export class Ink {
       b.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
       b.clearRect(0, 0, this.w, this.h);
       s.still(b, this.g, this.data);
-    } else if (!this.g.film) return; // nothing on this one moves
-    const c = this.c;
+    }
+    const c = this.c,
+      age = now ? now - this.born : 1e9,
+      film = this.g.film,
+      t = this.from ? smooth(0, 700, age) : 1,
+      box = film && this.from && t < 1 ? Object.fromEntries("xywh".split("").map((k) => [k, this.from[k] + (film[k] - this.from[k]) * t])) : film;
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, this.el.width, this.el.height);
-    c.drawImage(this.back, 0, 0);
-    c.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
-    if (this.g.film) {
-      const { x, y, w, h } = this.g.film;
-      picture(c, this.film.el, x, y, w, h);
-      if (s.pixels > 1) marker(c, this.g.film, i + 1, j, TEAL);
-      if (s.pixels) marker(c, this.g.film, i, j, INK);
+    const opening = !film && now && age < 2600;
+    if (!opening) {
+      c.globalAlpha = film ? smooth(0.45, 1, t) : 1;
+      c.drawImage(this.back, 0, 0);
     }
-    s.move(c, this.g, this.data, f);
+    c.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
+    if (opening) {
+      if (this.from && age < 500) {
+        c.globalAlpha = 1 - age / 500;
+        picture(c, this.film.el, this.from.x, this.from.y, this.from.w, this.from.h);
+        c.globalAlpha = 1;
+      }
+      s.still(c, this.g, this.data, age / 2600, this.from);
+      return;
+    }
+    if (film) {
+      c.globalAlpha = 1;
+      picture(c, this.film.el, box.x, box.y, box.w, box.h);
+      this.box = box;
+      if (t < 1 && this.from) {
+        c.globalAlpha = smooth(0.7, 1, t);
+        if (t < 0.7) return;
+      }
+      if (s.pixels > 1) marker(c, film, i + 1, j, TEAL);
+      if (s.pixels) marker(c, film, i, j, INK);
+    }
+    s.move(c, this.g, this.data, f, live, now);
+    c.globalAlpha = 1;
   }
   /** Which film pixel a point on the stage is over. */
   pixel(x, y) {

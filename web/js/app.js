@@ -3,6 +3,7 @@ import { World } from "./world.js";
 import { N, M, DX, WIDTH, SHORE, makeBeach, makeSea, clamp, smooth } from "./beach.js";
 import { ROWS, COLS, SEG, textbookMap, textbook, blend, period } from "./read.js";
 import { Ink, scenes, chart, best, EDGE, SHOWN } from "./draw.js";
+import { PLACES } from "./places.js";
 import * as THREE from "../vendor/three.js";
 
 const $ = (q) => document.querySelector(q),
@@ -14,6 +15,12 @@ const stage = $("#stage"),
 const beach = { channels: [{ y: 235, wide: 32, deep: 1.6, skew: 0.12 }] };
 let bed = makeBeach(beach);
 world.setBed(bed);
+let place = "practice",
+  visit = 0,
+  xray = 0, // how long the water stays see-through while the sand changes, in seconds
+  landed = true, // whether the sea of the beach we moved to has arrived
+  leaving = false, // until its sand is here too
+  early = null; // a reading that came before the sand
 
 // ---- what comes back from the worker ----
 const queue = [];
@@ -27,12 +34,14 @@ const setSpeed = (s) => {
   if (s !== speed) worker.postMessage({ speed: (speed = s) });
 };
 worker.onmessage = ({ data: m }) => {
+  if ((m.frame || m.read) && (m.frame || m.read).visit !== visit) return; // about a beach we have left
   if (m.frame) {
+    landed = true;
     queue.push(m.frame);
     latest = m.frame;
   }
   if (m.seconds && waiting) say(`Filming the new sand. ${Math.floor(m.seconds)} of 128 seconds, sped up.`);
-  if (m.read) arrive(m.read);
+  if (m.read) leaving ? (early = m.read) : arrive(m.read);
   if (m.error) {
     console.error(m.error);
     say("The network didn’t load. Reload the page to try again.");
@@ -64,6 +73,8 @@ function arrive(r) {
     ...r,
     id: ++count,
     real: coarse(bed),
+    fine: bed,
+    period: PLACES[place].sea?.period ?? 10,
     flow: coarse(latest.um),
     textbook: document.createElement("canvas"),
   };
@@ -83,8 +94,70 @@ function arrive(r) {
   $("#net-error").textContent = $("[data-mine]").textContent = cm(mine);
   $("#ms").textContent = Math.round(r.ms);
   compare();
-  setTimeout(() => scenes.network.prepare(read), 300);
+  setTimeout(() => read && scenes.network.prepare(read), 300);
 }
+const fastest = () => latest.um.reduce((m, u) => Math.min(m, u), 0);
+function forget() {
+  read = null;
+  world.setGuess(null);
+  waiting = true;
+  stage.classList.add("waiting");
+  for (const q of ["#net-error", "#formula-error", "#formula-again", "#blend-error", "#blend-again", "[data-mine]"]) $(q).textContent = "–";
+}
+
+// ---- moving to another beach ----
+/** The water clears, the sand reshapes itself, and the new sea comes in over it. */
+async function go(id) {
+  if (id === place) return;
+  place = id;
+  const p = PLACES[id],
+    mine = ++visit;
+  mark();
+  out();
+  forget();
+  say("");
+  xray = still ? 0.1 : 2.3;
+  landed = false;
+  leaving = true;
+  early = null;
+  beach.channels[0].y = $("#gap").value = 235;
+  worker.postMessage({ place: id, sea: p.sea, visit });
+  const sand =
+    id === "practice"
+      ? makeBeach(beach)
+      : Float32Array.from(new Int16Array(await (await fetch(`data/${id}/bed.bin`)).arrayBuffer()), (v) => v / 1000);
+  if (mine !== visit) return;
+  await new Promise((f) => setTimeout(f, still || world.glass > 0.9 ? 0 : 500));
+  if (mine !== visit) return;
+  bed = sand;
+  queue.length = 0;
+  clock = 0;
+  world.setWaves(makeSea(p.sea));
+  still ? world.setBed(bed) : world.morph(bed);
+  chart($("#m-true"), coarse(bed).subarray(EDGE * COLS), null, SHOWN, COLS);
+  tell(p.hello);
+  leaving = false;
+  if (early) arrive(early);
+}
+/** Shows which beach this is, everywhere that says so. */
+function mark() {
+  const p = PLACES[place];
+  document.querySelectorAll("[data-place]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.place === place));
+  document.querySelectorAll("[data-where]").forEach((e) => (e.textContent = p.name));
+  $("#where").innerHTML = `<b>${p.name}</b> ${p.when}`;
+  $("#about").textContent = p.about;
+  document.body.classList.toggle("real", place !== "practice");
+}
+for (const box of document.querySelectorAll(".places"))
+  for (const [id, p] of Object.entries(PLACES)) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.dataset.place = id;
+    b.innerHTML = `<img src="data/${id}.webp" alt="" width="80" height="82"><span><b>${p.name}</b>${p.short}</span>`;
+    b.onclick = () => go(id);
+    b.onpointerenter = () => id === "practice" || fetch(`data/${id}/start.bin`, { priority: "low" });
+    box.append(b);
+  }
 
 // ---- the picked pixel ----
 let pi = 58,
@@ -123,12 +196,8 @@ $("#gap").oninput = (e) => {
     world.setBed(bed);
     chart($("#m-true"), coarse(bed).subarray(EDGE * COLS), null, SHOWN, COLS);
     if (!read) return;
-    read = null;
-    world.setGuess(null);
+    forget();
     out();
-    waiting = true;
-    stage.classList.add("waiting");
-    for (const q of ["#net-error", "#formula-error", "#formula-again", "#blend-error", "#blend-again", "[data-mine]"]) $(q).textContent = "–";
   });
 };
 $("#gap").onchange = (e) => {
@@ -198,13 +267,16 @@ $("#sea").addEventListener("pointerup", (e) => {
   if (finger && Math.hypot(e.clientX - finger.clientX, e.clientY - finger.clientY) < 12) tap(e);
   finger = null;
 });
-$("#calm").onclick = () => drop(SHORE - 52, beach.channels[0].y - 13);
-$("#white").onclick = () => drop(SHORE - 75, (beach.channels[0].y + WIDTH - 85) % WIDTH);
+$("#calm").onclick = () => (place === "practice" ? drop(SHORE - 52, beach.channels[0].y - 13) : drop(...PLACES[place].calm));
+$("#white").onclick = () =>
+  place === "practice" ? drop(SHORE - 75, (beach.channels[0].y + WIDTH - 85) % WIDTH) : drop(...PLACES[place].white);
 
 // ---- which step is being read ----
 const steps = [...document.querySelectorAll("[data-step]")];
 let step = "swim",
-  seen = true;
+  seen = true,
+  dive = 0, // seconds left of the flight from the beach to straight above it, where the film is taken from
+  rise = false; // and back down
 function where() {
   const tall = innerWidth > 900,
     mid = tall ? innerHeight * 0.55 : innerHeight * 0.72;
@@ -212,11 +284,16 @@ function where() {
   for (const e of steps) if (e.getBoundingClientRect().top < mid) now = e.dataset.step;
   seen = $("#walk").getBoundingClientRect().bottom > (tall ? 0 : stage.clientHeight * 0.5);
   if (now === step) return tempo();
+  const was = step in scenes;
   step = now;
   stage.dataset.step = step;
-  stage.classList.toggle("flat", step in scenes);
+  if (step === "film" && !was && !still && read) dive = 1.15;
+  else if (!(step in scenes)) dive = 0;
+  if (was && !(step in scenes) && !still) rise = true;
+  stage.classList.toggle("flat", step in scenes && !dive);
+  const here = step === "stripes" ? "timing" : step;
   for (const a of document.querySelectorAll("#rail a"))
-    a.toggleAttribute("aria-current", a.hash.replace("-step", "") === `#${step}`);
+    a.toggleAttribute("aria-current", a.hash.replace("-step", "") === `#${here}`);
   tempo();
 }
 /** How fast the simulation runs: quicker while someone waits for it, and not at all when nobody can see it. */
@@ -231,20 +308,40 @@ const V = (...a) => new THREE.Vector3(...a);
 const GLASS = [V(-222, 262, 236), V(-6, -78, -112), 1],
   SHORE_VIEW = [V(8, 62, 92), V(4, 0, -52), 0],
   shots = { swim: SHORE_VIEW, lull: GLASS, answer: GLASS, sea: SHORE_VIEW };
-const eye = V(),
-  look = V();
+/** Straight down from high enough that the sea lines up with the film as the drawing shows it. */
+function above() {
+  const { x, y, w, h } = scenes.film.layout(W, H).film,
+    scale = h / 410, // CSS pixels to a metre
+    X = (W / 2 - x - w / 2) / scale,
+    Z = EDGE * 5 + 205 - SHORE + (H / 2 - y - h / 2) / scale;
+  return [V(X, H / scale / 2 / Math.tan((21 * Math.PI) / 180), Z + 0.5), V(X, 0, Z), 0];
+}
+const eye = V(70, 210, 330),
+  look = V(0, 0, -120);
 let glass = 0,
-  first = true;
+  arriving = still ? 0 : 2.6; // the first seconds, when the camera comes down to the beach
 function aim(dt, t) {
-  const [p, l, g] = shots[step] || GLASS,
+  const over = step in scenes,
+    [p, l, g] = over ? above() : shots[step] || GLASS,
     P = p.clone(),
-    k = first ? 1 : 1 - Math.exp(-dt * 2.4);
-  P.sub(l).multiplyScalar(Math.max(1, 0.92 / world.camera.aspect)).add(l); // step back on narrow stages
-  if (!still) P.x += Math.sin(t * 0.13) * (g ? 16 : 5);
+    cut = still && !over,
+    k = cut ? 1 : 1 - Math.exp(-dt * (over ? 3.6 : arriving > 0 ? 1.9 : 2.4));
+  arriving -= dt;
+  if (!over) {
+    P.sub(l).multiplyScalar(Math.max(1, 0.92 / world.camera.aspect)).add(l); // step back on narrow stages
+    if (!still) P.x += Math.sin(t * 0.13) * (g ? 16 : 5);
+  }
+  if (rise) {
+    const [a, b] = above();
+    eye.copy(a);
+    look.copy(b);
+    rise = false;
+  }
   eye.lerp(P, k);
   look.lerp(l, k);
-  glass += (g - glass) * (first ? 1 : 1 - Math.exp(-dt * 3));
-  first = false;
+  const clear = xray > 0 || !landed ? 1 : g;
+  xray -= dt;
+  glass += (clear - glass) * (cut ? 1 : 1 - Math.exp(-dt * (clear !== g ? 5 : 3)));
   world.camera.position.copy(eye);
   world.camera.lookAt(look);
   world.camera.updateMatrixWorld();
@@ -281,12 +378,16 @@ function play(dt) {
   clock = Math.min(clock, newest);
   while (queue.length && (!world.times || world.times[1] < clock)) {
     const f = queue.shift();
-    world.push(f.eta, f.foam, f.time);
+    if (!world.change || xray < 0.9) world.push(f.eta, f.foam, f.time);
     if (ride && f.you?.id === ride.id) drift(f.you);
   }
+  world.between(clock);
 }
 const small = $("#m-film").getContext("2d");
+/** How high the water is right now over one square of the simulation. */
+const tide = (i, j) => world.level(i * M + j);
 let prev = performance.now(),
+  flown = 0, // when the 3D view was last needed
   shown = -1;
 function frame(now) {
   requestAnimationFrame(frame);
@@ -295,12 +396,16 @@ function frame(now) {
   if (!seen) return;
   play(dt);
   const f = ((now / 1000) * 24) % SEG | 0; // the film, twelve times faster than life
-  if (step in scenes) {
-    if (!read) return;
-    ink.film.show(read.video, still ? 0 : f);
-    ink.draw(step, read, pi, pj, still ? 0 : f);
-    return;
+  if (dive > 0 && (dive -= dt) <= 0) {
+    dive = 0;
+    stage.classList.add("flat");
   }
+  if (step in scenes && read) {
+    ink.film.show(read.video, still ? 0 : f);
+    ink.draw(step, read, pi, pj, still ? 0 : f, tide, still ? 0 : now);
+  }
+  if (step in scenes && !dive && now - flown > 500) return;
+  if (dive || !(step in scenes)) flown = now;
   pace += (dt - pace) * 0.08;
   if (++settled > 40 && pace > 0.024 && ratio > 0.5) {
     ratio *= 0.8; // frames still come slowly, so draw fewer pixels
@@ -316,14 +421,27 @@ function frame(now) {
   world.showGuess(open);
   if (world.times) world.draw(clock, dt);
 }
+mark();
 requestAnimationFrame(frame);
 document.fonts.ready.then(() => (ink.key = ""));
 setInterval(() => {
   if (!latest || !seen) return;
-  let m = 0;
-  for (const u of latest.um) m = Math.min(m, u);
-  $("#ripspeed").textContent = `${(-m).toFixed(1)} m a second`;
+  $("#ripspeed").textContent = `${(-fastest()).toFixed(1)} m a second`;
 }, 2000);
 $("#gap").max = WIDTH - 70;
-window.lull = { world, ink, get read() { return read; } }; // for tests and filming
-import("./results.js");
+window.lull = { world, ink, go, get read() { return read; } }; // for tests and filming
+// ---- every measured number on the page comes from one file ----
+const numbers = await (await fetch("data/numbers.json")).json();
+const AS = {
+  cm,
+  pc: (v) => `${Math.round(v * 100)}%`,
+  m: (v) => `${Math.round(v)} m`,
+  cms: (v) => Math.round(v * 100),
+  plain: (v) => v.toLocaleString("en-US"),
+};
+for (const e of document.querySelectorAll("[data-n]"))
+  e.textContent = AS[e.dataset.as || "plain"](e.dataset.n.split(".").reduce((o, k) => o[k], numbers));
+$("#between").textContent = numbers.sim.clips - numbers.sim.rips - numbers.sim.calms;
+$("#gapcm").textContent = cm(numbers.duck.lull.mae - numbers.duck.cbathy.mae);
+for (const [id, file] of [["learn", "learn"], ["real", "wall"], ["moves", "years"], ["proof", "results"]])
+  new IntersectionObserver(([e], o) => e.isIntersecting && (o.disconnect(), import(`./${file}.js`)), { rootMargin: "1200px" }).observe($(`#${id}`));

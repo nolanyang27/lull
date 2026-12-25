@@ -58,19 +58,34 @@ body {
 #extra #maps figcaption {
   font-size: 20px;
 }
-#extra #unseen {
+.learn #replay {
   position: absolute;
-  inset: 0;
-  margin: 0;
-  padding: 66px 60px;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 24px 34px;
+  inset: 60px 56px;
+  grid-template-columns: 1fr;
+  gap: 40px;
+  color: var(--light);
 }
-#extra #unseen canvas {
-  aspect-ratio: 0.76;
+.learn #replay .pair p,
+.learn #replay figcaption {
+  font-size: 24px;
 }
-#extra #unseen figcaption {
-  font-size: 19px;
+.learn #learn-now {
+  font-size: 40px;
+  min-height: 0;
+}
+.learn #curve,
+.learn .lesson label,
+.learn .lesson details {
+  display: none;
+}
+.wall #wall {
+  position: absolute;
+  left: 56px;
+  top: 150px;
+  width: 948px;
+}
+#code #date {
+  font-size: 76px;
 }
 #extra .duck {
   position: absolute;

@@ -42,3 +42,16 @@ test("the code shown on the page is the code that runs", () => {
   const html = String(file("../web/index.html"));
   assert.equal(quote(html), html, "run node tools/quote.mjs");
 });
+test("every number the page asks for has been measured", () => {
+  const html = String(file("../web/index.html")),
+    all = json("../web/data/numbers.json");
+  for (const [, path] of html.matchAll(/data-n="([^"]+)"/g))
+    assert.ok(Number.isFinite(path.split(".").reduce((o, k) => o?.[k], all)), `${path} is missing: run node tools/numbers.mjs`);
+});
+test("the page's scores for the real seabeds add up", () => {
+  const { list, scores } = json("../web/data/real.json");
+  assert.equal(list.length, scores.all.seabeds);
+  assert.equal(scores.duck.points + scores.sandmotor.points + scores.pipeline.points, scores.all.points);
+  const middle = list.map((r) => r[2]).sort((a, b) => a - b);
+  assert.ok(Math.abs((middle[146] + middle[147]) / 2 - scores.all.typical) < 0.002);
+});
