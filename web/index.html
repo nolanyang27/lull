@@ -14,14 +14,14 @@
 <link rel="preload" href="fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <script>
-// Starts every download the first screen needs, and moves the line on the loading screen as they come in.
+// Starts every download the first screen needs, and tells the loading screen how much has come in.
 const boot = {};
 {
   const got = {};
-  const parts = { "sea.bin": 35, "surf.wasm": 5, three: 25, app: 15, first: 20 }; // how much of the line each one is worth
+  const parts = { "sea.bin": 35, "surf.wasm": 5, three: 25, app: 15, first: 20 }; // how much of the way each one is worth
   const show = () => {
     const p = Object.entries(parts).reduce((sum, [k, v]) => sum + v * (got[k] || 0), 0);
-    document.documentElement.style.setProperty("--p", p / 100);
+    window.tide?.({ p: p / 100 });
     const e = document.querySelector("#loader b");
     if (e) e.textContent = Math.round(p) + "%";
   };
@@ -56,8 +56,9 @@ const boot = {};
     window.revealed = true;
     loaded("first");
     const e = document.querySelector("#loader");
+    window.tide?.({ go: true });
     e.classList.add("up");
-    setTimeout(() => e.remove(), 1300);
+    setTimeout(() => e.remove(), 2500); // in case the wave that takes it away never comes
   };
   addEventListener("error", (e) => {
     if (window.revealed || !(e instanceof ErrorEvent)) return;
@@ -70,6 +71,7 @@ const boot = {};
 <link rel="modulepreload" href="js/app.js">
 <link rel="modulepreload" href="js/world.js">
 <link rel="modulepreload" href="js/shaders.js">
+<link rel="modulepreload" href="js/looks.js">
 <link rel="modulepreload" href="js/beach.js">
 <link rel="modulepreload" href="js/read.js">
 <link rel="modulepreload" href="js/draw.js">
@@ -79,11 +81,30 @@ const boot = {};
 </head>
 <body>
 <div id="loader" role="status" aria-label="Loading">
-  <svg class="deep" viewBox="0 0 1000 400" preserveAspectRatio="none" aria-hidden="true"><path d="M0 394L59 382L118 369L178 357L237 345L296 332L355 320L414 307L474 295L533 282L572 273L612 260L632 250L651 236L671 220L691 203L711 189L730 180L750 182L770 196L789 210L809 219L829 221L849 218L868 208L888 193L908 172L928 143L947 123L967 103L1000 80V400H0Z"/></svg>
-  <div class="trace" aria-hidden="true"><div><svg viewBox="0 0 1000 400" preserveAspectRatio="none"><path d="M0 394L59 382L118 369L178 357L237 345L296 332L355 320L414 307L474 295L533 282L572 273L612 260L632 250L651 236L671 220L691 203L711 189L730 180L750 182L770 196L789 210L809 219L829 221L849 218L868 208L888 193L908 172L928 143L947 123L967 103L1000 80"/></svg></div></div>
-  <i class="swell"></i>
-  <p><span>Lull</span> Loading the sea <b>0%</b></p>
+  <canvas></canvas>
+  <p><span>Lull</span> Reading the seabed <b>0%</b></p>
 </div>
+<script>
+// The loading screen draws itself in a thread of its own where the browser allows that, and in this one where it doesn't.
+{
+  const e = document.querySelector("#loader"),
+    canvas = e.firstElementChild,
+    kept = [],
+    news = (m) => (m === "gone" ? e.remove() : e.classList.add("live")),
+    start = (send) => ((window.tide = send), kept.forEach((m) => send(m))),
+    size = () => ({ size: [innerWidth, innerHeight, devicePixelRatio || 1], still: matchMedia("(prefers-reduced-motion: reduce)").matches });
+  window.tide = (m) => kept.push(m);
+  if (canvas.transferControlToOffscreen) {
+    const own = new Worker("js/loader.js", { type: "module" }),
+      sheet = canvas.transferControlToOffscreen();
+    own.onmessage = (m) => news(m.data);
+    own.onerror = (e) => e.preventDefault();
+    own.postMessage({ canvas: sheet, ...size() }, [sheet]);
+    start((m) => own.postMessage(m));
+  } else import("./js/loader.js").then((m) => start(m.play(canvas, news))).then(() => tide(size())).catch(() => {});
+  addEventListener("resize", () => window.revealed || tide(size()));
+}
+</script>
 <header>
   <a class="name" href="#top"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 4h22v12H5z" fill="#ff4a2e"/><path d="M5 16h22v3c-4 6-7-2-11 3s-7-2-11 2z" fill="#ffc93c"/></svg>Lull <span>reads the seabed from the waves</span></a>
   <a href="https://github.com/nolanyang27/lull">Code on GitHub</a>
@@ -96,6 +117,9 @@ const boot = {};
     <canvas id="ink" role="img" aria-label="The current step of the algorithm, drawn from live data"></canvas>
     <nav id="rail" aria-label="Steps"><a href="#sea-step">Sea</a><a href="#film">Film</a><a href="#waves">Waves</a><a href="#timing-step">Timing</a><a href="#network">Network</a><a href="#answer">Answer</a><a href="#guard">Lifeguard</a><i></i></nav>
     <p class="tag" id="tag-rip" hidden></p>
+    <p class="spot" id="spot-calm" aria-hidden="true"></p>
+    <p class="spot" id="spot-white" aria-hidden="true"></p>
+    <p class="spot you" id="spot-you" aria-hidden="true"></p>
     <p id="hold" data-score></p>
     <div id="maps">
       <figure><canvas id="m-film" width="40" height="82"></canvas><figcaption>In: video of the waves</figcaption></figure>
@@ -107,7 +131,7 @@ const boot = {};
   <div id="steps">
     <section id="top" class="now" data-step="swim">
       <h1>Where would you swim?</h1>
-      <p class="lead" id="say" role="status">Tap the water. You’ll float, and the current does the rest.</p>
+      <p class="lead" id="say" role="status">Click the water where you’d get in. You’ll see where it takes you.</p>
       <p class="row" id="spots"><button class="go" id="calm">The calm strip</button><button class="go plain" id="white">The white water</button></p>
       <p class="fine">Rip currents kill more than 100 people a year in the United States, by <a href="https://nhess.copernicus.org/articles/19/389/2019/">one estimate</a>.</p>
       <p><a id="next" href="#lull">Skip to how the algorithm works</a></p>
@@ -117,7 +141,7 @@ const boot = {};
     <section id="lull" data-step="lull">
       <h2>Lull reads the seabed from the waves.</h2>
       <p class="lead"><span id="cause">The calm strip is a gap in the sandbar, where the water runs back out to sea.</span> That’s a rip current. Lull finds it from two minutes of simulated video.</p>
-      <p>Brown is the true seabed. The <mark>yellow net</mark> is Lull’s reading, and red is the rips it reads. <span data-score role="status">Reading the waves…</span></p>
+      <p>The solid block is the true seabed. The <mark>yellow net</mark> is Lull’s reading, and red is the rips it reads. <span data-score role="status">Reading the waves…</span></p>
       <dl class="trio">
         <div><dt data-mine>–</dt><dd>off on this beach</dd></div>
         <div><dt data-n="real.all.error" data-as="cm"></dt><dd>off over <span data-n="real.all.seabeds"></span> real seabeds, with simulated waves</dd></div>
@@ -357,7 +381,7 @@ const boot = {};
         <li><b>Your own clip.</b> The sample has been through the whole tool. Read straight from above, the same rectangle was off by 21 to 53 cm over eight two-minute stretches, and by 29 on average. Lull uses the first four minutes at most. If it can’t find waves coming in, it says so and gives no depth.</li>
         <li><b>The survey maps.</b> Each is turned to face the sea, cut to 400 by 440 m, limited to 7.2 m deep and blended at the sides so it can repeat. The Sand Motor surveys come on a 50 m grid, so small bars are smoothed away. The script skipped stretches with bad soundings, gaps or a strongly curved shore, which left out one of Duck’s 39 surveys completely. Neighboring pieces and dates look alike, so these aren’t <span data-n="real.all.seabeds"></span> independent beaches.</li>
         <li><b>What runs live.</b> The waves, all six steps, the reading of the Duck video, the clip you open yourself and the lifeguard view run in your browser. The camera films live after you move the gap. Before that, and on the three real beaches, Lull reads a film we recorded from the same simulation. The scores, the wall of maps and the training replay were computed earlier.</li>
-        <li><b>The pictures.</b> Foam in the 3D view is drawn on. Lull’s camera uses the simulation’s own foam. Heights in the cut-open views are stretched, six times in 3D.</li>
+        <li><b>The pictures.</b> Foam and weather in the 3D view are drawn on, and Lull never sees them. Duck’s sand and water take their colors from the tower’s photo. The other beaches’ colors are our own, after descriptions of those coasts. Lull’s camera uses the simulation’s own foam. Heights in the cut-open views are stretched, six times in 3D.</li>
         <li><b>What it needs.</b> A fixed camera, either its position or a patch of sea whose size you know, a little over two minutes of video, and waves big enough to see.</li>
       </ul>
     </details>

@@ -1,7 +1,8 @@
 // Draws the beach in 3D: sky, sand, sea, seabed and current.
 import * as THREE from "../vendor/three.js";
 import { N, M, DX, WIDTH, SHORE, random } from "./beach.js";
-import { surfacePass, sea, bed, dome, skirt, water, ribbon } from "./shaders.js";
+import { surfacePass, sea, bed, dome, skirt, water, ribbon, rain } from "./shaders.js";
+import { LOOKS, uniform } from "./looks.js";
 
 THREE.ColorManagement.enabled = false; // colours below are already the ones to show
 const half = (() => {
@@ -71,10 +72,11 @@ export class World {
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(42, 1, 1, 9000);
     this.u = {
-      uTime: { value: 0 },
+      uTime: { value: 0 }, // of the simulation, which can run fast
+      uNow: { value: 0 }, // of the weather, which doesn't
       uGlass: { value: 0 },
       uLift: { value: 0 },
-      uSun: { value: new THREE.Vector3(-0.7, 0.22, -0.68).normalize() },
+      uSun: { value: new THREE.Vector3() },
       uEye: { value: this.camera.position },
       uNoise: { value: speckle() },
       uSea: { value: null },
@@ -87,6 +89,8 @@ export class World {
       uWave: { value: Array.from({ length: 24 }, () => new THREE.Vector4()) },
       uAmp: { value: new Array(24).fill(0) },
     };
+    for (const [k, v] of Object.entries(LOOKS.practice)) if (k !== "sun") this.u[uniform(k)] = { value: v.length ? new THREE.Vector3() : 0 };
+    this.dress("practice", 0);
     this.setWaves(waves);
     const tex = () => {
       const t = new THREE.DataTexture(
@@ -177,6 +181,7 @@ export class World {
     const wall = this.wall();
     add(wall, mat(skirt, { side: THREE.DoubleSide }), 0);
     this.slab = add(wall, mat(water, { side: THREE.DoubleSide, transparent: true, depthWrite: false }), 1);
+    this.makeRain(mat);
     this.makeCurrent();
     this.makeSwimmer();
     this.makeFlags();
@@ -184,6 +189,47 @@ export class World {
     this.glass = 0;
     this.netStrength = 1;
     this.line = this.flow = this.guess = this.drawn = this.fresh = null;
+  }
+
+  /** Changes the weather, the light, the water and the sand to those of another beach, over some seconds. */
+  dress(id, seconds = 1.1) {
+    this.change = { from: this.look || LOOKS[id], to: LOOKS[id], seconds, t: 0 };
+    if (!seconds) this.blend(0);
+  }
+  blend(dt) {
+    const c = this.change;
+    if (!c) return;
+    c.t = c.seconds ? Math.min(1, c.t + dt / c.seconds) : 1;
+    const k = c.t * c.t * (3 - 2 * c.t),
+      mix = (a, b) => a + (b - a) * k;
+    this.look = {};
+    for (const key in c.to) {
+      const a = c.from[key],
+        b = c.to[key],
+        v = (this.look[key] = b.length ? b.map((x, i) => mix(a[i], x)) : mix(a, b));
+      if (key === "sun") this.u.uSun.value.set(...v).normalize();
+      else if (v.length) this.u[uniform(key)].value.set(...v);
+      else this.u[uniform(key)].value = v;
+    }
+    if (c.t === 1) this.change = null;
+  }
+  makeRain(mat) {
+    const n = 1500,
+      at = new Float32Array(n * 6),
+      top = new Float32Array(n * 2),
+      r = random(11);
+    for (let i = 0; i < n; i++) {
+      const p = [r(), r(), r()];
+      at.set([...p, ...p], i * 6);
+      top[i * 2] = 1;
+    }
+    const g = new THREE.BufferGeometry()
+      .setAttribute("position", new THREE.BufferAttribute(at, 3))
+      .setAttribute("aTop", new THREE.BufferAttribute(top, 1));
+    this.rain = new THREE.LineSegments(g, mat(rain, { transparent: true, depthWrite: false }));
+    this.rain.frustumCulled = false;
+    this.rain.renderOrder = 5;
+    this.scene.add(this.rain);
   }
 
   setWaves(waves) {
@@ -648,14 +694,17 @@ export class World {
     this.u.uMark.value = 0.1;
     this.swimmer.all.visible = true;
     this.guessOn = true;
-    this.draw(this.times[1], 0);
+    this.draw(this.times[1], 0, true);
     Object.assign(this, { glass, guessOn, shown: 0, guess: null, flow: null, staked: false });
     this.u.uMark.value = 0;
     this.swimmer.all.visible = false;
   }
 
-  draw(simTime, dt) {
+  draw(simTime, dt, all) {
     this.move(dt);
+    this.blend(dt);
+    this.u.uNow.value += this.calm ? 0 : dt;
+    this.rain.visible = all || (this.look.rain > 0.01 && this.glass < 0.98 && !this.calm);
     this.between(simTime);
     this.u.uTime.value = simTime;
     this.u.uGlass.value = this.glass;

@@ -14,6 +14,7 @@ const stage = $("#stage"),
   ink = new Ink($("#ink")),
   worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
 const beach = { channels: [{ y: 235, wide: 32, deep: 1.6, skew: 0.12 }] };
+world.calm = still; // no rain or blowing sand for people who asked for less motion
 let bed = makeBeach(beach);
 world.setBed(bed);
 let place = "practice",
@@ -182,15 +183,39 @@ function plan() {
     ? `In this two-minute film the strongest is ${Math.abs(side) < 15 ? "straight ahead" : `${Math.round(Math.abs(side) / 10) * 10} m to the ${side < 0 ? "left" : "right"}`}, and Lull reads it at <b>${rip.v.toFixed(1)} m a second</b>. In the simulation itself, the strongest outflow is ${there.v.toFixed(1)}.`
     : `In this two-minute film Lull reads no rip. In the simulation itself, the strongest outflow is ${there.v.toFixed(1)} m a second.`;
 }
+/** Puts a note over a point of the scene, inside the stage. */
+function pin(e, at, up) {
+  const q = at.project(world.camera),
+    half = e.offsetWidth / 2 + 8;
+  e.style.transform = `translate(-50%, -100%) translate(${clamp(((q.x + 1) / 2) * W, half, W - half).toFixed(1)}px, ${(((1 - q.y) / 2) * H - up).toFixed(1)}px)`;
+}
+/** The two spots to try, until someone is in the water, and then the note that goes along with them. */
+function guide() {
+  const s = world.swimmer,
+    here = step === "swim" && landed && glass < 0.3,
+    offer = here && !s.at && arriving < 1 && !wanted;
+  for (const id in spots) {
+    const e = $(`#spot-${id}`);
+    e.classList.toggle("on", offer);
+    if (!offer) continue;
+    const [x, y] = spots[id](),
+      name = $(`#${id}`).textContent;
+    if (e.textContent !== name) e.textContent = name;
+    pin(e, new THREE.Vector3(y - WIDTH / 2, world.height(y - WIDTH / 2, x - SHORE), x - SHORE), 21);
+  }
+  const e = $("#spot-you");
+  e.classList.toggle("on", here && !!s.at);
+  if (!here || !s.at) return;
+  if (e.textContent !== trip) e.textContent = trip;
+  pin(e, s.g.position.clone(), 24);
+}
 /** Keeps the label over the rip. */
 function label() {
   const e = $("#tag-rip"),
     on = step === "guard" && world.line === null && world.u.uMark.value > 0.6 && !!ripAt;
   e.hidden = !on;
   if (!on) return;
-  const q = ripAt.clone().project(world.camera),
-    half = e.offsetWidth / 2 + 8;
-  e.style.transform = `translate(-50%, -100%) translate(${clamp(((q.x + 1) / 2) * W, half, W - half).toFixed(1)}px, ${(((1 - q.y) / 2) * H).toFixed(1)}px)`;
+  pin(e, ripAt.clone(), 0);
 }
 const fastest = () => latest.um.reduce((m, u) => Math.min(m, u), 0);
 function forget() {
@@ -232,9 +257,10 @@ function land(id) {
   queue.length = clock = 0;
   world.times = [-1, -1];
   world.setWaves(makeSea(p.sea));
+  world.dress(id, still ? 0 : 1.1);
   mark();
   say("");
-  tell(p.hello);
+  tell(`${p.hello} ${press} the water where you’d get in.`);
   if (!ours) forget(), say(broken || "Reading the waves…");
   world.sweep({ bed: sand, guess: ours });
   if (ours) arrive(ours, false);
@@ -317,7 +343,10 @@ const settle = () => {
 for (const e of ["change", "pointerup", "blur"]) $("#gap").addEventListener(e, () => requestAnimationFrame(settle));
 
 // ---- the swim ----
-const tell = (text) => ($("#say").textContent = text);
+const tell = (text) => ($("#say").textContent = text),
+  press = matchMedia("(pointer: coarse)").matches ? "Tap" : "Click";
+$("#say").textContent = $("#say").textContent.replace("Click", press);
+let trip = ""; // what the note beside whoever is floating says
 let swims = 0;
 /** Puts you in the water straight away; the simulation hears about it afterwards. */
 function drop(x, y, high = 0) {
@@ -325,6 +354,7 @@ function drop(x, y, high = 0) {
   world.drop({ x, y, high });
   worker.postMessage({ drop: [x, y, ride.id] });
   tell("You’re floating. Don’t swim, just watch.");
+  trip = "You";
   tempo();
 }
 function out() {
@@ -339,14 +369,15 @@ function drift({ x, y, t }) {
     moved = now - ride.from,
     m = Math.max(0, Math.round(now));
   if (m !== ride.out) tell(`You’re floating, ${(ride.out = m)} m from the beach.`);
+  trip = `${m} m from the beach`;
   if (moved < 60 && t < 100 && now > 8) return;
-  const trip = `You started ${Math.round(ride.from)} m out. ${Math.round(t)} seconds later you’re ${m} m out`;
+  const story = `You started ${Math.round(ride.from)} m out. ${Math.round(t)} seconds later you’re ${m} m out`;
   tell(
     moved > 25
-      ? `${trip}, and you didn’t swim a stroke.`
+      ? `${story}, and you didn’t swim a stroke.`
       : moved < -8
-        ? `${trip}. The breaking waves pushed you in, though surf that rough isn’t safe either. Now try ${other()}.`
-        : `${trip}. Not much happened here. Try ${other()}.`,
+        ? `${story}. The breaking waves pushed you in, though surf that rough isn’t safe either. Now try ${other()}.`
+        : `${story}. Not much happened here. Try ${other()}.`,
   );
   if (moved > 25) {
     $("#next").textContent = "See what’s under you";
@@ -362,8 +393,8 @@ function tap(e) {
     p = world.pick(((e.clientX - b.left) / b.width) * 2 - 1, 1 - ((e.clientY - b.top) / b.height) * 2);
   if (!p) return;
   const from = SHORE - p.x;
-  if (bed[clamp(Math.round(p.x / DX), 0, N - 1) * M + ((Math.round(p.y / DX) % M) + M) % M] < 0.2) tell("That’s the beach. Tap the water.");
-  else if (from > 330) tell("The simulated sea ends out there. Tap closer in.");
+  if (bed[clamp(Math.round(p.x / DX), 0, N - 1) * M + ((Math.round(p.y / DX) % M) + M) % M] < 0.2) tell(`That’s the beach. ${press} the water.`);
+  else if (from > 330) tell(`The simulated sea ends out there. ${press} closer in.`);
   else drop(p.x, p.y, p.high);
 }
 // a mouse acts as it goes down; a finger may be starting to scroll, so that waits for the tap
@@ -376,9 +407,11 @@ $("#sea").addEventListener("pointerup", (e) => {
   if (finger && Math.hypot(e.clientX - finger.clientX, e.clientY - finger.clientY) < 12) tap(e);
   finger = null;
 });
-$("#calm").onclick = () => (place === "practice" ? drop(SHORE - 52, beach.channels[0].y - 13) : drop(...PLACES[place].calm));
-$("#white").onclick = () =>
-  place === "practice" ? drop(SHORE - 75, (beach.channels[0].y + WIDTH - 85) % WIDTH) : drop(...PLACES[place].white);
+const spots = {
+  calm: () => PLACES[place].calm || [SHORE - 52, beach.channels[0].y - 13],
+  white: () => PLACES[place].white || [SHORE - 75, (beach.channels[0].y + WIDTH - 85) % WIDTH],
+};
+for (const id in spots) $(`#${id}`).onclick = () => drop(...spots[id]());
 
 // ---- which step is being read ----
 const steps = [...document.querySelectorAll("[data-step]")];
@@ -425,7 +458,7 @@ document.addEventListener("visibilitychange", where);
 // ---- camera ----
 const V = (...a) => new THREE.Vector3(...a);
 const GLASS = [V(-222, 262, 236), V(-6, -78, -112), 1],
-  SHORE_VIEW = [V(8, 62, 92), V(4, 0, -52), 0],
+  SHORE_VIEW = [V(8, 50, 88), V(4, 0, -82), 0],
   TOWER = [V(0, 100, 146), V(0, 0, -62), 0],
   shots = { swim: SHORE_VIEW, lull: GLASS, answer: GLASS, sea: SHORE_VIEW, guard: TOWER };
 /** Straight down from high enough that the sea lines up with the film as the drawing shows it. */
@@ -546,6 +579,7 @@ function frame(now) {
   const painted = step === "guard" && read && landed ? 1 : 0;
   world.u.uMark.value += (painted - world.u.uMark.value) * (still ? 1 : 1 - Math.exp(-dt * 3));
   label();
+  if (world.times) guide();
   if (!world.times) return;
   if (!opened) {
     opened = true;
