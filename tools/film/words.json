@@ -2,27 +2,27 @@
  {
   "part": "top",
   "at": 0.4,
-  "text": "You can’t see the bottom of the sea from the beach."
+  "text": "Where would you swim? The calm strip looks safe."
  },
  {
   "part": "top",
-  "at": 4.2,
-  "text": "Lull works it out by watching the waves. The yellow net is its guess. The sand underneath is the real thing."
+  "at": 4.4,
+  "text": "You float for a little over a minute, and it carries you about 85 meters farther out."
  },
  {
   "part": "top",
-  "at": 11.6,
-  "text": "It reads the current too. Red is a rip, heading out to sea. Rips are thought to drown more than 100 people a year in the United States."
+  "at": 11.0,
+  "text": "It’s a gap in the sandbar, and you can’t see it from the beach. One estimate puts rip deaths in the US at more than 100 a year."
+ },
+ {
+  "part": "top",
+  "at": 20.6,
+  "text": "Lull finds the gap by watching the waves. The yellow net is its guess. The sand underneath is the real thing."
  },
  {
   "part": "sea",
   "at": 0.4,
-  "text": "First we need a beach where we know the answer, so the code makes one. It’s 30,720 squares of water, each passing water to the next."
- },
- {
-  "part": "sea",
-  "at": 10.4,
-  "text": "Nothing in the code mentions a rip. One forms anyway, at the gap in the sandbar."
+  "text": "First we need a beach where we know the answer, so the code makes one. Nothing in it mentions a rip, but one forms at the gap."
  },
  {
   "part": "film",
@@ -101,8 +101,13 @@
  },
  {
   "part": "duck",
-  "at": 15.6,
-  "text": "It wasn’t a blind test, because early scores here helped us fix the pretend cameras. But the network never trained on a real beach."
+  "at": 13.4,
+  "text": "On a second recording it was off by 63. A guess with no video does better."
+ },
+ {
+  "part": "duck",
+  "at": 18.8,
+  "text": "It isn’t a blind test either. Early scores here helped us fix the pretend cameras."
  },
  {
   "part": "end",

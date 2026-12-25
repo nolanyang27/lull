@@ -1,6 +1,6 @@
 // Steps through the video one frame at a time, using the page's own drawing code.
 import { World } from "/web/js/world.js";
-import { N, M, makeBeach, makeSea, smooth } from "/web/js/beach.js";
+import { N, M, SHORE, makeBeach, makeSea, smooth } from "/web/js/beach.js";
 import { Surf } from "/web/js/model.js";
 import { features, Reader, ROWS, COLS, textbookMap, blend } from "/web/js/read.js";
 import { Ink, Film, scenes as flat, chart, EDGE, SHOWN } from "/web/js/draw.js";
@@ -60,7 +60,7 @@ const VIEWS = {
 };
 // which picture each part of the video uses, and which step's title and code go beside it
 const PARTS = {
-  top: { view: "glass", title: "#lull h2", maps: true, surface: 3.6 },
+  top: { view: "glass", title: "#lull h2", maps: true, surface: 12, swim: [2, 11.5] },
   sea: { view: "shore", from: "#sea-step" },
   film: { flat: "film", from: "#film" },
   waves: { flat: "waves", from: "#waves" },
@@ -68,7 +68,7 @@ const PARTS = {
   network: { flat: "network", from: "#network" },
   answer: { view: "glass", title: "#answer h2", maps: true, list: [[0.4, "75 cm", "off, using the formula alone"], [3.2, "41 cm", "with neighbors averaged"], [5.6, "8 cm", "with the network"]] },
   learn: { extra: "#unseen", title: "#learn h2", list: [[0.4, "2,260", "beaches to learn from"], [5.4, "260", "kept back as a test"], [8.6, "17 cm", "off on average in the test"]] },
-  duck: { extra: ".duck", title: "#proof h2", list: [[9.0, "30 cm", "Lull"], [11.4, "27 cm", "cBathy, the standard method"], [13.6, "56 cm", "a guess with no video"]] },
+  duck: { extra: ".duck", title: "#proof h2", list: [[9.0, "30 cm", "Lull"], [11.4, "27 cm", "cBathy, the standard method"], [11.6, "56 cm", "a guess with no video"], [13.6, "63 cm", "Lull on a second recording"]] },
   end: { view: "shore", title: "#limits h2", link: "lull-rips.vercel.app" },
 };
 let part_ = null,
@@ -101,7 +101,25 @@ function open(name) {
   $("#ink").style.opacity = part_.flat ? 1 : 0;
   $("#sea").style.opacity = part_.view ? 1 : 0;
   world.showGuess(part_.view === "glass");
+  world.drop((surf.you = null));
   if (part_.surface) world.grow = 0;
+}
+/** Moves the sea on by one frame, eight times faster while someone is floating in it. */
+function sail() {
+  const [from, to] = part_.swim || [9e9, 0];
+  if (!surf.you && t >= from && t < to) {
+    surf.drop(SHORE - 52, 222);
+    world.drop(surf.you);
+  }
+  const swimming = surf.you && t < to;
+  clock += (swimming ? 8 : 1) / 30;
+  const { x, y } = surf.you || {};
+  while (world.times[1] < clock) {
+    surf.step(1);
+    push();
+  }
+  if (surf.you && !swimming) Object.assign(surf.you, { x, y }); // the ride is over
+  if (swimming) world.float(surf.you);
 }
 const V0 = V(),
   V1 = V();
@@ -126,11 +144,7 @@ function frame() {
     s.oninput({ target: s });
   }
   if (part_.view) {
-    clock += 1 / 30;
-    while (world.times[1] < clock) {
-      surf.step(1);
-      push();
-    }
+    sail();
     const [p, l, g] = VIEWS[part_.view],
       q = t + (part_.name === "answer" ? 30 : 0),
       swing = g ? Math.sin(q * 0.12) * 60 : t * 1.2;
@@ -152,16 +166,11 @@ function frame() {
 }
 /** Moves on without drawing, to start in the middle. */
 const skip = (n) => {
-  t += n / 30;
   if (part_.view) {
     world.grow = 1;
-    clock += n / 30;
     for (let k = 0; k < Math.min(n, 60); k++) world.moveCurrent(1 / 30);
-    while (world.times[1] < clock) {
-      surf.step(1);
-      push();
-    }
-  }
+    for (let k = 0; k < n; k++, t += 1 / 30) sail();
+  } else t += n / 30;
 };
 const off = (g) => {
   let sum = 0,
@@ -175,4 +184,4 @@ const off = (g) => {
 };
 await document.fonts.load("700 40px Bricolage");
 await document.fonts.ready;
-window.video = { open, frame, skip, facts: { formula: off(formula), blended: off(textbookMap(blend(feat))), net: off(read.depth) } };
+window.video = { open, frame, skip, where: () => surf.you && [SHORE - surf.you.x, surf.you.t], facts: { formula: off(formula), blended: off(textbookMap(blend(feat))), net: off(read.depth) } };

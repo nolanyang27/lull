@@ -1,16 +1,16 @@
 """python3 words.py OUT_DIR  -  the words of the video: words.json for film.js, captions.srt and the voice script."""
 import json, sys
 
-LENGTH = dict(top=20, sea=17, film=14, waves=14, timing=26, network=18, answer=13, learn=15, duck=26, end=11)
+LENGTH = dict(top=29, sea=12, film=14, waves=14, timing=26, network=18, answer=13, learn=14, duck=26, end=9)
 r = json.load(open("web/data/results.json"))
 cm = lambda v: round(v * 100)
 sim, duck = r["sim"], r["duck"]["score"]
 LINES = [
-    ("top", 0.4, "You can’t see the bottom of the sea from the beach."),
-    ("top", 4.2, "Lull works it out by watching the waves. The yellow net is its guess. The sand underneath is the real thing."),
-    ("top", 11.6, "It reads the current too. Red is a rip, heading out to sea. Rips are thought to drown more than 100 people a year in the United States."),
-    ("sea", 0.4, "First we need a beach where we know the answer, so the code makes one. It’s 30,720 squares of water, each passing water to the next."),
-    ("sea", 10.4, "Nothing in the code mentions a rip. One forms anyway, at the gap in the sandbar."),
+    ("top", 0.4, "Where would you swim? The calm strip looks safe."),
+    ("top", 4.4, "You float for a little over a minute, and it carries you about 85 meters farther out."),
+    ("top", 11.0, "It’s a gap in the sandbar, and you can’t see it from the beach. One estimate puts rip deaths in the US at more than 100 a year."),
+    ("top", 20.6, "Lull finds the gap by watching the waves. The yellow net is its guess. The sand underneath is the real thing."),
+    ("sea", 0.4, "First we need a beach where we know the answer, so the code makes one. Nothing in it mentions a rip, but one forms at the gap."),
     ("film", 0.4, "Then a pretend camera films it: forty pixels across, in black and white."),
     ("film", 6.6, "From here on, this tiny video is all Lull gets. The depth isn’t in it."),
     ("waves", 0.4, "Take one pixel. It flickers as the waves go by."),
@@ -26,10 +26,11 @@ LINES = [
     ("learn", 5.4, "We kept {kept} more away from it as a test. On those, its depth is off by {sim} centimeters on average."),
     ("duck", 0.4, "Then a real one: Duck, North Carolina. The Army Corps measured the seabed there the same day the waves were filmed."),
     ("duck", 9.0, "Lull was off by {real} centimeters. The standard method gets {std}."),
-    ("duck", 15.6, "It wasn’t a blind test, because early scores here helped us fix the pretend cameras. But the network never trained on a real beach."),
+    ("duck", 13.4, "On a second recording it was off by {again}. A guess with no video does better."),
+    ("duck", 18.8, "It isn’t a blind test either. Early scores here helped us fix the pretend cameras."),
     ("end", 0.4, "It can’t tell you a beach is safe, and it hasn’t read a real rip yet. That’s the next test."),
 ]
-FACTS = dict(formula=75, blended=41, net=8, trained=f"{sim['trainbeaches']:,}", kept=sim["beaches"], sim=cm(sim["mae"]), real=cm(duck["lull"]["mae"]), std=cm(duck["cbathy"]["mae"]))
+FACTS = dict(formula=75, blended=41, net=8, trained=f"{sim['trainbeaches']:,}", kept=sim["beaches"], sim=cm(sim["mae"]), real=cm(duck["lull"]["mae"]), std=cm(duck["cbathy"]["mae"]), again=cm(duck["two days later"]["mae"]))
 
 out = sys.argv[1]
 rows = [(p, a, text.format(**FACTS)) for p, a, text in LINES]

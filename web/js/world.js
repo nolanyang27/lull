@@ -308,7 +308,7 @@ export class World {
     head.renderOrder = ring.renderOrder = 8;
     const all = new THREE.Group().add(g, path);
     this.scene.add(all);
-    this.swimmer = { all, g, ring, path, n: 0, at: null, tile: 0 };
+    this.swimmer = { all, g, ring, path, n: 0, at: null, tile: 0, beat: 0 };
     this.drop(null);
   }
   /** Puts the swimmer down at once at `p`, in simulation metres, or takes them out of the water. */
@@ -529,7 +529,7 @@ export class World {
     this.moveCurrent(dt);
     const s = this.swimmer;
     if (s.at) {
-      const k = (performance.now() / 1400) % 1;
+      const k = (s.beat = (s.beat + dt / 1.4) % 1);
       this.ride(s);
       s.g.position.lerp(s.at, 1 - Math.exp(-dt * 12));
       s.ring.scale.setScalar(1 + k);
