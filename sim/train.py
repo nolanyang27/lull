@@ -9,6 +9,7 @@ from net import Reader
 
 torch.set_num_threads(int(os.environ.get("THREADS", 4)))
 B = 10
+EVERY = int(os.environ.get("EVERY", 250))
 EDGE = 14                                    # rows where the simulator feeds waves in
 
 
@@ -61,9 +62,9 @@ def losses(o, y, edge):
     err = (o[:, 0] - t).abs()
     nll = (err * torch.exp(-lv) + lv)[wet].mean()
     dry = ((o[:, 0] - t) ** 2)[~(d > 0.3) & edge[None, :, None]].mean()
-    cur = (((o[:, 2:4] - y[:, 1:3]) / 0.15) ** 2).sum(1)
+    cur = (((o[:, 2:4] - y[:, 1:3]) / 0.1) ** 2).sum(1)
     cur = torch.sqrt(1 + cur)[wet].mean()
-    return nll + 0.2 * dry + 0.7 * cur, err[wet].mean()
+    return nll + 0.2 * dry + 1.0 * cur, err[wet].mean()
 
 
 def main(folder, out, steps, warm=None):
@@ -73,7 +74,7 @@ def main(folder, out, steps, warm=None):
     print("train", X.shape, "val", Xv.shape, "test files", len(te), flush=True)
     torch.manual_seed(0)
     rng = np.random.default_rng(0)
-    net = Reader()
+    net = Reader().to(memory_format=torch.channels_last)
     if warm:
         net.load_state_dict(torch.load(warm)["net"])
     ema = copy.deepcopy(net)
@@ -82,7 +83,7 @@ def main(folder, out, steps, warm=None):
     sch = torch.optim.lr_scheduler.OneCycleLR(opt, 2e-3, total_steps=steps, pct_start=0.1)
     t0 = time.time(); run = 0
     for s in range(1, steps + 1):
-        k = rng.integers(0, len(X), 24)
+        k = rng.integers(0, len(X), 16)
         x, y, edge = augment(torch.from_numpy(X[k].astype(np.float32)), torch.from_numpy(Y[k].astype(np.float32)), rng)
         loss, e = losses(net(x), y, edge)
         opt.zero_grad(); loss.backward()
@@ -92,14 +93,14 @@ def main(folder, out, steps, warm=None):
             for a, b in zip(ema.parameters(), net.parameters()):
                 a.lerp_(b, 0.005 if s > 500 else 0.05)
         run += e.item()
-        if s % 200 == 0 or s == steps:
+        if s % EVERY == 0 or s == steps:
             with torch.no_grad():
                 q = min(len(Xv), 180)
                 o = ema(torch.from_numpy(Xv[:q].astype(np.float32))); y = torch.from_numpy(Yv[:q].astype(np.float32))
                 wet = (y[:, 0] > 0.3); wet[:, :EDGE] = False
                 rmse = ((o[:, 0] - y[:, 0])[wet] ** 2).mean().sqrt()
                 u = ((o[:, 2] - y[:, 1])[wet] ** 2).mean().sqrt(); u0 = (y[:, 1][wet] ** 2).mean().sqrt()
-            print(f"{s} train {run / 200:.3f} val mae {(o[:, 0] - y[:, 0])[wet].abs().mean():.3f} rmse {rmse:.3f} u {u:.3f}/{u0:.3f} {time.time() - t0:.0f}s", flush=True)
+            print(f"{s} train {run / EVERY:.3f} val mae {(o[:, 0] - y[:, 0])[wet].abs().mean():.3f} rmse {rmse:.3f} u {u:.3f}/{u0:.3f} {time.time() - t0:.0f}s", flush=True)
             run = 0
             torch.save({"net": ema.state_dict()}, out)
 

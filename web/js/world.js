@@ -153,23 +153,24 @@ export class World {
 
   makePeople() {
     this.people = [];
-    this.newPerson = (color) => {
+    this.newPerson = (color, small = false) => {
       const c = new THREE.Color(color), g = new THREE.Group(), flat = (o) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: o, depthTest: false, depthWrite: false });
       const head = new THREE.Mesh(new THREE.SphereGeometry(0.95, 24, 16), new THREE.MeshBasicMaterial({ color })); head.position.y = 0.7; head.renderOrder = 8;
-      const ring = new THREE.Mesh(new THREE.RingGeometry(2.1, 2.45, 48), flat(0.9)); ring.rotation.x = -Math.PI / 2; ring.renderOrder = 7; g.add(head, ring); this.scene.add(g);
-      const n = 700, geo = new THREE.BufferGeometry(), side = new Float32Array(n * 2), idx = [], tint = new Float32Array(n * 8);
+      const ring = new THREE.Mesh(new THREE.RingGeometry(2.1, 2.45, 48), flat(0.9)); ring.rotation.x = -Math.PI / 2; ring.renderOrder = 7; g.add(head, ring); this.scene.add(g); if (small) { head.scale.setScalar(1.15); ring.visible = false; }
+      const n = small ? 160 : 700, geo = new THREE.BufferGeometry(), side = new Float32Array(n * 2), idx = [], tint = new Float32Array(n * 8);
       for (let i = 0; i < n; i++) { side[2 * i] = -1; side[2 * i + 1] = 1; if (i < n - 1) idx.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 2, 2 * i + 1, 2 * i + 3); for (let k = 0; k < 2; k++) tint.set([c.r, c.g, c.b, 1], (2 * i + k) * 4); }
       geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(n * 6), 3)); geo.setAttribute("aNext", new THREE.BufferAttribute(new Float32Array(n * 6), 3)); geo.setAttribute("aTint", new THREE.BufferAttribute(tint, 4)); geo.setAttribute("aSide", new THREE.BufferAttribute(side, 1)); geo.setIndex(idx);
       const trail = new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader: ribbon.vertex, fragmentShader: ribbon.fragment, uniforms: { uPx: this.px }, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
+      if (small) for (let i = 3; i < tint.length; i += 4) tint[i] = 0.3;
       trail.frustumCulled = false; trail.renderOrder = 6; geo.setDrawRange(0, 0); this.scene.add(trail);
-      const p = { g, ring, trail, n: 0, last: null, pos: g.position }; this.people.push(p); return p;
+      const p = { g, ring, trail, small, max: n, n: 0, last: null, pos: g.position }; this.people.push(p); return p;
     };
   }
   clearPeople() { for (const p of this.people) this.scene.remove(p.g, p.trail); this.people = []; }
   movePerson(p, x, y) {
     const w = place(x, y); w.y = this.height(w); p.g.position.lerp(w, p.n ? 0.35 : 1);
     if (p.g.position.distanceTo(w) > 40) p.g.position.copy(w);
-    if (!p.last || (p.last.distanceTo(w) > 1.2 && p.n < 700)) {
+    if (!p.last || (p.last.distanceTo(w) > (p.small ? 5 : 1.2) && p.n < p.max)) {
       const { position: q, aNext: x } = p.trail.geometry.attributes, set = (a, i, v) => { a.setXYZ(2 * i, v.x, 0.6, v.z); a.setXYZ(2 * i + 1, v.x, 0.6, v.z); };
       set(q, p.n, w); set(x, p.n, p.last ? w.clone().multiplyScalar(2).sub(p.last) : w); if (p.last) set(x, p.n - 1, w);
       p.last = w; p.n++; q.needsUpdate = x.needsUpdate = true; p.trail.geometry.setDrawRange(0, Math.max(0, p.n - 1) * 6);

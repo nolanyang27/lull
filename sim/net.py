@@ -17,7 +17,7 @@ class Block(nn.Module):
 class Reader(nn.Module):
     """Outputs: depth (m), log variance of depth, onshore and alongshore current (m/s)."""
 
-    def __init__(self, inp=52, w=(48, 72, 96)):
+    def __init__(self, inp=52, w=(32, 56, 88)):
         super().__init__()
         self.w = w
         self.stem = nn.Conv2d(inp, w[0], 1)

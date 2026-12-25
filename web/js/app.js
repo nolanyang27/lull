@@ -23,7 +23,7 @@ worker.onmessage = ({ data: m }) => {
 const COLORS = { you: 0xffc93c, in: 0xff4a2e, along: 0xffc93c, drift: 0xffffff };
 function drop(list, kind) {
   world.clearPeople(); $("#tags").innerHTML = "";
-  const people = list.map((p) => { const b = world.newPerson(COLORS[p.kind || p.plan]), tag = document.createElement("span"); $("#tags").append(tag); return { ...p, body: b, tag, name: p.name }; });
+  const people = list.map((p) => { const b = world.newPerson(COLORS[p.kind || p.plan], kind === "out"), tag = document.createElement("span"); $("#tags").append(tag); return { ...p, body: b, tag, name: p.name }; });
   run = { kind, people, over: false, id: Math.random() }; send({ drop: list });
 }
 const metres = (x) => Math.max(0, Math.round(x)), clockText = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
@@ -55,23 +55,22 @@ canvas.addEventListener("pointerup", (e) => {
   if (p && p.x < SHORE - 6 && p.x > SHORE - 400) chosen(p.x, p.y);
 });
 
-const START = 72;
-$("#startout").textContent = START;
+const EACH = 24, SWIM = 0.5;
 $("#go").onclick = () => {
-  const y = beach.channels[0].y, x = SHORE - START;
-  drop(["in", "along", "drift"].map((plan, i) => ({ x, y: y + (i - 1) * 3, plan, side: 1, speed: 0.4, name: { in: "Straight in", along: "Sideways", drift: "Floating" }[plan] })), "out");
-  $("#go").disabled = true; $("#go").textContent = "Running at 6× speed"; setSpeed(6);
+  const y = beach.channels[0].y, list = [];
+  for (let k = 0; k < EACH; k++) for (const plan of ["in", "along", "drift"]) list.push({ x: SHORE - 60 - (k % 4) * 7, y: y - 17 + (k % 6) * 6, plan, side: k % 2 ? 1 : -1, speed: SWIM });
+  drop(list, "out"); $("#go").disabled = true; setSpeed(10);
 };
 function race(people) {
-  let live = 0;
-  people.forEach((p) => {
-    const out = metres(SHORE - p.x), li = $(`#race [data-plan=${p.plan}] span`);
-    if (p.done) li.textContent = `Back on the sand after ${clockText(p.t)}`; else { live++; li.textContent = `${out} m out at ${clockText(p.t)}`; }
-  });
-  if (!live || people[0].t > 240) {
-    run.over = true; setSpeed(1); $("#go").disabled = false; $("#go").textContent = "Run it again"; const by = Object.fromEntries(people.map((p) => [p.plan, p])), end = (p) => (p.done ? `was ashore in ${clockText(p.t)}` : `was still ${metres(SHORE - p.x)} m out after four minutes`);
-    $("#verdict").textContent = `This time the person swimming straight in ${end(by.in)}, the one who went sideways ${end(by.along)}, and the one who floated ${end(by.drift)}. No single plan always works. Swim where there’s a lifeguard, and if you’re caught, float, wave and shout.`;
+  const t = Math.max(...people.map((p) => p.t)), count = {};
+  for (const plan of ["in", "along", "drift"]) {
+    const mine = people.filter((p) => p.plan === plan), back = mine.filter((p) => p.done), out = mine.filter((p) => !p.done).reduce((a, p) => a + SHORE - p.x, 0) / Math.max(1, mine.length - back.length);
+    count[plan] = back.length; $(`#race [data-plan=${plan}] span`).textContent = `${back.length} of ${EACH} back` + (back.length < EACH ? `, rest ${metres(out)} m out` : "");
   }
+  $("#go").textContent = `${clockText(t)} of 5:00`;
+  if (t < 300) return;
+  run.over = true; setSpeed(1); $("#go").disabled = false; $("#go").textContent = "Run it again";
+  $("#verdict").textContent = `After five minutes, ${count.in} of the ${EACH} who fought the current were back on the sand, against ${count.along} of the ${EACH} who swam sideways first. Floating didn’t bring ${count.drift ? "most people" : "anyone"} in here, but it saves your strength while you wave for help.`;
 }
 
 // ---- small maps ----
@@ -124,7 +123,7 @@ function enter(name) {
   if (name === "read") { if (run) { world.clearPeople(); $("#tags").innerHTML = ""; run = null; send({ drop: [] }); } send({ film: true }); setSpeed(8); drawTrue(); }
   if (old === "read") { send({ film: false }); setSpeed(1); }
   if (name === "hero" && old !== "hero") reset();
-  world.showGuess(name === "read"); $("#go").disabled = false; if (name !== "out") $("#go").textContent = "Start";
+  world.showGuess(name === "read"); $("#go").disabled = false; if (name !== "out") $("#go").textContent = "Drop them in";
 }
 function aim(dt, t) {
   const tall = innerWidth < innerHeight * 0.9, [p, l, g] = shots[scene][tall ? 1 : 0]; let P = p.clone(), L = l.clone();
@@ -164,7 +163,7 @@ function tags() {
   if (!run) return;
   const used = [];
   for (const p of run.people) {
-    if (!p.now) continue; const q = world.project(p.body.pos.clone().add(V(0, 2.4, 0))), out = metres(SHORE - p.now.x);
+    if (!p.now) continue; if (run.kind === "out") { p.tag.hidden = true; continue; } const q = world.project(p.body.pos.clone().add(V(0, 2.4, 0))), out = metres(SHORE - p.now.x);
     p.tag.hidden = !q.front || q.x < 0 || q.x > 1; p.tag.textContent = p.now.done ? `${p.name}: ashore` : `${p.name} · ${out} m out`;
     let x = q.x * W, y = q.y * H - 26; for (const u of used) if (Math.abs(u[0] - x) < 150 && Math.abs(u[1] - y) < 34) y = u[1] - 36; used.push([x, y]);
     p.tag.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;

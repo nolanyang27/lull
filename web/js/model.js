@@ -59,10 +59,10 @@ export function swim(surf, s) {
   if (h < 0.9 && s.plan !== "drift" && s.t > 2) { u = u * 0.3 + 0.5; v *= 0.3; }
   else if (s.plan === "in") u += s.speed;
   else if (s.plan === "along") {
-    const um = surf.at("meanu", s.x, s.y);
-    // sideways until the outward current has faded, then in with the waves
-    if (!s.turned && um > -0.05 && Math.abs(s.y - s.y0) > 25) s.turned = true;
-    if (s.turned) u += s.speed; else v += s.speed * s.side;
+    // sideways until the outward current has faded or 50 m are behind them, then in at an angle
+    const across = Math.abs(s.y - s.y0);
+    if (!s.turned && across > 20 && (across > 50 || surf.at("meanu", s.x, s.y) > -0.1)) s.turned = true;
+    if (s.turned) { u += s.speed * 0.9; v += s.speed * s.side * (across < 80 ? 0.44 : 0); } else v += s.speed * s.side;
   }
   s.x = clamp(s.x + u * DT, 5, SHORE + 20);
   s.y += v * DT;
