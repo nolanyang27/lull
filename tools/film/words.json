@@ -42,22 +42,12 @@
  {
   "part": "duck",
   "at": 6.8,
-  "text": "Lull reads it live in the browser, with an average error of 29 centimeters. The standard method averages 27, and a guess without video averages 56."
- },
- {
-  "part": "days",
-  "at": 0.4,
-  "text": "Lull also estimates currents. On the calm day it flagged nothing. Two days later, in rough surf, it flagged every clip."
- },
- {
-  "part": "days",
-  "at": 8.2,
-  "text": "No one measured those currents, so we can’t confirm them. Lull’s depth error rose that day, to 69 centimeters."
+  "text": "Lull reads it live in the browser. Its average error is 29 centimeters, close to the standard method’s 27. A guess without video is 56 off."
  },
  {
   "part": "film",
   "at": 0.4,
-  "text": "Here is how it works. A camera films the waves, but the video contains no depth."
+  "text": "Here is how it works. The camera sees only the waves, never the depth."
  },
  {
   "part": "waves",
@@ -80,9 +70,19 @@
   "text": "A neural network then weighs all of these timings together. It was trained on 2,920 simulated beaches. Here, its error is 8 centimeters."
  },
  {
+  "part": "unseen",
+  "at": 0.4,
+  "text": "On 260 simulated beaches it had never seen, its average error was 16 centimeters. A guess without video was off by 74."
+ },
+ {
+  "part": "unseen",
+  "at": 8.0,
+  "text": "It flagged 98% of the clips that had a rip, and only 4% of the calm ones."
+ },
+ {
   "part": "yours",
   "at": 0.4,
-  "text": "You can also try your own clip. Mark a patch of sea, enter its size, and Lull estimates the depths. This example is Duck, redrawn at an angle, with an error of 31 centimeters."
+  "text": "You can try your own clip. Mark a patch of sea, enter its size, and Lull estimates the depths. This is Duck, redrawn at an angle, with an error of 31 centimeters."
  },
  {
   "part": "guard",
@@ -92,7 +92,7 @@
  {
   "part": "wall",
   "at": 0.4,
-  "text": "We then tested Lull on 294 pieces of real seabed from 71 published surveys, under simulated waves."
+  "text": "We tested Lull on 294 pieces of real seabed from 71 published surveys, under simulated waves."
  },
  {
   "part": "wall",
@@ -107,6 +107,11 @@
  {
   "part": "end",
   "at": 0.4,
-  "text": "A camera and some physics can map sand we can’t see. Next, we want to test Lull on a measured rip."
+  "text": "A camera and some physics can map sand we can’t see. Next comes a test on a measured rip."
+ },
+ {
+  "part": "thanks",
+  "at": 0,
+  "text": "Thank you."
  }
 ]
